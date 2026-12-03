@@ -1132,7 +1132,8 @@ const dleft=d=>{if(!d)return null;const t=new Date(d+'T00:00:00'),n=new Date();n
 const expBadge=d=>{const k=dleft(d);if(k===null)return '';if(k<0)return badge('หมดอายุแล้ว','err');if(k<=3)return badge('ใกล้หมดอายุ ('+k+' วัน)','warn');return ''};
 function findScr(id){for(const a of db.accounts){const x=a.screens.find(q=>q.id===id);if(x)return [a,x]}return null}
 function scrInfo(x){let st='free',item=null,order=null;if(x.itemId){const p=prodOf(x.productId),it=p?allItems(p).find(i=>i.id===x.itemId):null;if(it){item=it;st=it.sold?'sold':'stock';if(it.sold)order=db.orders.find(o=>o.id===it.orderId)||null}}return{st,item,order}}
-function tplText(t,a,x){const m={'บริการ':a.service,'อีเมล':a.email,'รหัสผ่าน':a.pass,'จอ':x.name,'PIN':x.pin,'วันหมดอายุ':x.expiry?fday(x.expiry):'-','วันหมดอายุบัญชี':a.expiry?fday(a.expiry):'-'};return t.body.replace(/\{([^}]+)\}/g,(k,n)=>m[n]!==undefined?m[n]:k)}
+const fdm=d=>{const p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]:d};
+function tplText(t,a,x){const m={'บริการ':a.service,'อีเมล':a.email,'รหัสผ่าน':a.pass,'จอ':x.name,'PIN':x.pin,'วันหมดอายุ':x.expiry?fdm(x.expiry):'-','วันหมดอายุบัญชี':a.expiry?fdm(a.expiry):'-'};return t.body.replace(/\{([^}]+)\}/g,(k,n)=>m[n]!==undefined?m[n]:k)}
 const tplOfScr=x=>db.templates.find(t=>t.id===x.tplId)||db.templates[0]||null;
 function accSelFree(){ui.accSel=(ui.accSel||[]).filter(id=>{const f=findScr(id);return f&&scrInfo(f[1]).st==='free'});return ui.accSel}
 function accRefresh(){const el=$('#accList');if(el)el.innerHTML=accRows()}
