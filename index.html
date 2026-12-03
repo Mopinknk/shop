@@ -581,8 +581,7 @@ function vProduct(id){const p=prodOf(id);if(!p||!p.active||!catActive(p.category
 function vLogin(msg){return `<section class="container page"><div class="card authbox"><h2>เข้าสู่ระบบ</h2>${msg?`<p class="muted">${esc(msg)}</p>`:''}
  <form data-form="login" class="fgrid" style="grid-template-columns:1fr"><label>อีเมลหรือเบอร์โทร<input name="email" type="text" required autocomplete="username"></label><label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><button class="btn primary block">เข้าสู่ระบบ</button></form>
  <p style="text-align:center">ยังไม่มีบัญชี? <a href="#/register" style="color:var(--primary)">สมัครสมาชิก</a></p>
- <hr style="border:0;border-top:1px solid var(--line)"><p class="muted"><b>บัญชีตัวอย่าง</b> (กดเพื่อกรอกอัตโนมัติ)</p>
- <div class="chips"><button data-act="fillDemo" data-e="admin@shop.com" data-p="admin123">ผู้ดูแล</button><button data-act="fillDemo" data-e="demo@shop.com" data-p="123456">สมาชิก</button><button data-act="fillDemo" data-e="agent@shop.com" data-p="123456">ตัวแทน</button></div></div></section>`}
+ </div></section>`}
 function vRegister(){return `<section class="container page"><div class="card authbox"><h2>สมัครสมาชิก</h2>
  <form data-form="register" class="fgrid" style="grid-template-columns:1fr"><label>ชื่อ-นามสกุล *<input name="name" required maxlength="80"></label><label>อีเมล *<input name="email" type="email" required></label><label>เบอร์โทรศัพท์<input name="phone" type="tel" maxlength="20"></label><label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *<input name="password" type="password" minlength="6" required></label><label>ยืนยันรหัสผ่าน *<input name="password2" type="password" minlength="6" required></label><button class="btn primary block">สมัครสมาชิก</button></form>
  <p style="text-align:center">มีบัญชีอยู่แล้ว? <a href="#/login" style="color:var(--primary)">เข้าสู่ระบบ</a></p></div></section>`}
@@ -819,7 +818,6 @@ const acts={
  goCat(el){nav('category/'+el.dataset.id)},
  zoomImg(el){const p=prodOf(el.dataset.id);if(p)openModal(`<div class="row between" style="margin-bottom:10px"><b>${esc(p.name)}</b><button class="btn sm ghost" data-act="closeModal">✕</button></div><img src="${imgOf(p)}" alt="" style="width:100%;border-radius:12px">`,true)},
  goType(el,e){e.preventDefault();ui.shop.type=el.dataset.type;ui.shop.cat='';ui.shop.q='';nav('products')},
- fillDemo(el){const f=$('form[data-form=login]');if(f){f.email.value=el.dataset.e;f.password.value=el.dataset.p}},
  setAmount(el){const f=$('form[data-form=topup]');if(f)f.amount.value=el.dataset.v},
  ordTab(el){ui.ordTab=el.dataset.v;render()},
  copyReceipt(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(!o)return;const txt=(o.items||[]).join('\n\n');
