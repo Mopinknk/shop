@@ -298,95 +298,47 @@ a.stat:hover{border-color:var(--primary)}
 .fxbtn svg{display:block}.fxbtn.mute{color:var(--muted)}
 .fxbtn.on{background:var(--primary);color:var(--on-primary);border-color:transparent}
 @media print{#snowfx,.fxbtn,#ytfx{display:none}}
-/* ===== หลังบ้านบนมือถือ: ย่อขนาดให้กะทัดรัด (หน้าร้านและจอคอมไม่เปลี่ยน) ===== */
+/* ===== หลังบ้านบนมือถือ: ไม่ให้เลื่อนข้าง + แถวรายการแบบกะทัดรัด (ขนาดตัวอักษร/ปุ่มทั่วไปคงเดิม) ===== */
 @media(max-width:700px){
-body.isadm{--radius:10px;font-size:13px}
-body.isadm .adm{font-size:13px;line-height:1.45}
-body.isadm h1{font-size:1.4em}body.isadm h2{font-size:1.15em}body.isadm h3{font-size:1.05em;margin:.1em 0 .4em}body.isadm h4{font-size:.95em}
-/* แถบบน + เมนูข้าง */
-body.isadm .atop{padding:6px 10px;gap:6px;flex-wrap:nowrap}
-body.isadm .atop h2.atitle{font-size:1em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;margin:0}
+body.isadm .abody{padding:10px;overflow-x:hidden}
+body.isadm .atop{padding:8px 12px;gap:8px;flex-wrap:nowrap}
+body.isadm .atop h2.atitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;margin:0}
 body.isadm .atop .grow{display:none}
-body.isadm .atop .btn{padding:.3em .6em;font-size:.8em}
-body.isadm .atop .mob{padding:.25em .5em}
-body.isadm .side{width:220px;padding:10px}
-body.isadm .side .brand{margin-bottom:10px;font-size:1em}
-body.isadm .side a{padding:.45em .7em;font-size:.92em;margin-bottom:1px}
-body.isadm .abody{padding:8px}
-/* การ์ด / ปุ่ม / ฟอร์ม */
-body.isadm .card{padding:10px}
-body.isadm .row{gap:6px}
-body.isadm .btn{padding:.4em .8em;font-size:.88em;border-radius:8px}
-body.isadm .btn.sm{padding:.25em .6em;font-size:.8em}
-body.isadm input,body.isadm select,body.isadm textarea{padding:.4em .6em;font-size:.92em;border-radius:8px}
-body.isadm input[type=color]{height:34px}
-body.isadm label{font-size:.82em;gap:3px}
-body.isadm .fgrid{gap:8px}
-body.isadm .toolbar{gap:6px;margin-bottom:8px}
-body.isadm .toolbar>*{flex:1 1 110px}
-body.isadm .badge{font-size:.72em;padding:.05em .5em}
-body.isadm .tabs{gap:4px;margin-bottom:8px}
-body.isadm .tabs button{padding:.25em .7em;font-size:.85em}
-body.isadm .sw{width:36px;height:20px}
-body.isadm .sw span:before{width:14px;height:14px;left:3px;top:3px}
-body.isadm .sw input:checked+span:before{transform:translateX(16px)}
-body.isadm .empty{padding:22px 8px}
-/* ตาราง */
-body.isadm table{font-size:.85em}
-body.isadm th,body.isadm td{padding:6px 8px}
-body.isadm .thumb{width:34px;height:34px;border-radius:6px}
-/* สถิติ / แดชบอร์ด */
-body.isadm .stats,body.isadm .abody .stats{grid-template-columns:repeat(2,1fr)!important;gap:6px;margin-bottom:8px}
-body.isadm .stats .card{padding:8px 10px}
-body.isadm .stat{font-size:.8em}
-body.isadm .stat b{font-size:1.1em}
-body.isadm .two{gap:10px}
-body.isadm .bal{font-size:1.5em}
-/* หน้าจัดการบัญชี/จอ */
-body.isadm .accwrap{padding:8px}
-body.isadm .accbar{padding:8px;margin-top:8px!important}
-body.isadm .accsum{font-size:.78em!important;line-height:1.5}
-body.isadm .acccard{padding:8px;margin-top:8px!important}
-body.isadm .acchead{min-height:28px;font-size:.92em}
-body.isadm .accbody{margin-top:6px;padding-top:6px}
-body.isadm .acch-act .btn{padding:.25em .55em;font-size:.78em}
-body.isadm .scrtbl tr{padding:6px 8px;gap:2px 6px;margin-bottom:5px;border-radius:8px}
-body.isadm .scrtbl td{font-size:.85em}
-body.isadm .scrtbl .c-act .btn{padding:.22em .6em;font-size:.78em}
-body.isadm .scrtbl .c-tpl select{padding:.25em .4em}
-body.isadm .optrow{gap:6px;margin-bottom:6px}
-/* หน้าตั้งค่าอื่น ๆ */
-body.isadm .imgf{padding:8px;gap:8px}
-body.isadm .imgprev{width:80px;height:60px}
-body.isadm .colors{grid-template-columns:repeat(2,1fr);gap:8px}
-body.isadm .pv{padding:8px}
-body.isadm .pvhero{height:70px}
-/* หน้าต่างป๊อปอัป + ข้อความแจ้ง */
-body.isadm .overlay{padding:8px}
-body.isadm .modal{padding:12px;border-radius:12px;max-width:100%}
-body.isadm .modal h3{margin-bottom:8px}
-body.isadm #toasts{right:8px;bottom:8px;gap:6px}
-body.isadm .toast{padding:.5em .8em;font-size:.88em}
-body.isadm .fxbtn{width:38px;height:38px;left:8px;bottom:8px}
-/* ไม่ให้เลื่อนไปด้านข้าง: ตารางทุกอันเรียงเป็นการ์ดต่อแถว */
-body.isadm .abody{overflow-x:hidden}
+body.isadm .stats,body.isadm .abody .stats{grid-template-columns:repeat(2,1fr)!important}
 body.isadm .tw{overflow-x:visible}
+body.isadm .chart{max-width:100%}
+body.isadm .modal table{width:100%}
+body.isadm .modal pre{overflow-x:auto;max-width:100%}
+/* ตารางข้อมูล -> แถวการ์ดกะทัดรัด (ข้อมูลเรียงต่อกันในบรรทัด ไม่แยกบรรทัดละช่อง) */
 body.isadm table.rt,body.isadm table.rt tbody{display:block;width:100%}
 body.isadm table.rt thead{display:none}
-body.isadm table.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--surface);align-items:start}
-body.isadm table.rt td{display:block;padding:0;border:0;min-width:0;text-align:left!important;word-break:break-word;font-size:.95em}
-body.isadm table.rt td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:.78em;color:var(--muted);margin-bottom:1px}
-body.isadm table.rt td[data-l=""],body.isadm table.rt td[colspan]{grid-column:1/-1}
-body.isadm table.rt td select{min-width:0!important;width:100%}
-body.isadm table.rt td .row{flex-wrap:wrap!important}
+body.isadm table.rt tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--surface);font-size:.88em;line-height:1.4}
+body.isadm table.rt td{display:block;padding:0;border:0;min-width:0;text-align:left!important;word-break:break-word}
+body.isadm table.rt td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:.9em}
+body.isadm table.rt td:first-child:not([data-l=""]):not([data-l="ลำดับ"]){flex:1 1 100%;font-weight:600}
+body.isadm table.rt td:first-child:not([data-l=""]):not([data-l="ลำดับ"])::before{display:none}
+body.isadm table.rt td[colspan]{flex:1 1 100%}
 body.isadm table.rt td:empty{display:none}
+body.isadm table.rt td:last-child:not(:first-child){flex:1 1 100%}
+body.isadm table.rt td:last-child .row{justify-content:flex-end;flex-wrap:wrap!important;gap:6px}
+body.isadm table.rt td select{min-width:0!important;width:auto;max-width:100%;padding:.25em .5em;font-size:.95em}
+body.isadm table.rt .thumb{width:34px;height:34px}
+body.isadm table.rt .btn{padding:.25em .7em;font-size:.88em}
 body.isadm table.rh,body.isadm table.rh tbody{display:block;width:100%}
 body.isadm table.rh tr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 body.isadm table.rh td{padding:0;border:0;min-width:0;word-break:break-word}
-body.isadm table.rh td:first-child:not(:only-child){flex:1 1 100%}
-body.isadm .card pre,body.isadm .modal pre{overflow-x:auto;max-width:100%}
-body.isadm .modal table{width:100%}
-body.isadm .chart{max-width:100%}
+/* หน้าจัดการบัญชี/จอ: แถวจอแบบกะทัดรัด (ปุ่มอยู่บรรทัดเดียวกับชื่อจอ) */
+body.isadm .scrtbl tr{grid-template-columns:auto auto minmax(0,1fr) auto;gap:2px 8px;padding:7px 9px;margin-bottom:6px;align-items:center}
+body.isadm .scrtbl .c-sel{grid-column:1;grid-row:1}
+body.isadm .scrtbl .c-name{grid-column:2;grid-row:1}
+body.isadm .scrtbl .c-pin{grid-column:3;grid-row:1;text-align:left;font-size:.85em}
+body.isadm .scrtbl .c-act{grid-column:4;grid-row:1}
+body.isadm .scrtbl .c-exp{grid-column:1/-1;grid-row:2;font-size:.85em}
+body.isadm .scrtbl .c-st{grid-column:1/-1;grid-row:3;font-size:.85em}
+body.isadm .scrtbl .c-tpl{grid-column:1/-1;grid-row:4}
+body.isadm .scrtbl .c-act .row{flex-wrap:nowrap!important;gap:4px}
+body.isadm .scrtbl .c-act .btn{padding:.2em .55em;font-size:.8em}
+body.isadm .scrtbl input[type=checkbox]{width:16px;height:16px}
 }
 </style>
 </head>
