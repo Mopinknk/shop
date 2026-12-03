@@ -179,7 +179,7 @@ td.num,th.num{text-align:right}
 .pdetail .big{border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;background:var(--soft);border:1px solid var(--line)}
 .pdetail .big img{width:100%;height:100%;object-fit:contain;background:#fff}
 .pdetail .big{width:100%;max-width:440px}
-@media(max-width:760px){.pdetail{gap:16px}.pdetail .big{aspect-ratio:16/10;max-height:210px;max-width:none}.zoom{padding:4px 8px;font-size:.75em}}
+@media(max-width:760px){.pdetail{gap:16px}.pdetail .big{aspect-ratio:1/1;width:min(60%,230px);max-width:none;max-height:none;margin:0 auto}.zoom{padding:4px 8px;font-size:.75em}}
 .bigprice{font-size:1.9em;color:var(--primary);font-weight:var(--hw)}
 .foot{border-top:1px solid var(--line);padding:22px 0;text-align:center;color:var(--muted);background:var(--surface)}
 .foot a{color:inherit;text-decoration:none;cursor:inherit}
@@ -198,6 +198,7 @@ td.num,th.num{text-align:right}
 .chips button:hover{border-color:var(--primary);color:var(--primary)}
 .qty{display:flex;align-items:center;gap:8px}
 .qty input{width:80px;text-align:center}
+.pqty{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}.pqty .qty input{width:64px}.pqty .ptotal{margin-left:auto;color:var(--muted)}.pqty .ptotal b{color:var(--primary);font-size:1.1em}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .tabs button{padding:.45em 1em;border-radius:99px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font:inherit;color:var(--text)}
 .tabs button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
@@ -606,6 +607,11 @@ function shopListHtml(){const l=shopFiltered();if(!l.length)return empty('ไม
  return (a.length?`<div class="sec" style="margin-top:0"><h2>สินค้าพร้อมส่ง <small class="muted">(${a.length})</small></h2><div class="pgrid">${a.map(pcard).join('')}</div></div>`:'')+(b.length?`<div class="sec"><h2>สินค้าพรีออเดอร์ <small class="muted">(${b.length})</small></h2><div class="pgrid">${b.map(pcard).join('')}</div></div>`:'')}
 function vProducts(){const f=ui.shop;
  return `<section class="container page"><h1>สินค้าทั้งหมด</h1><div id="shopList">${shopListHtml()}</div></section>`}
+function pqHtml(p,max,price){if(!ui.pq||ui.pq.pid!==p.id)ui.pq={pid:p.id,qty:1};ui.pq.qty=Math.max(1,Math.min(max||1,ui.pq.qty));const q=ui.pq.qty;
+ return `<div class="pqty" data-max="${max}" data-price="${price}"><span>จำนวน</span><div class="qty"><button type="button" class="btn sm" data-act="pqDelta" data-d="-1" ${q<=1?'disabled':''} aria-label="ลดจำนวน">−</button><input type="number" inputmode="numeric" min="1" max="${max}" value="${q}" data-change="pqSet" aria-label="จำนวนที่ต้องการซื้อ"><button type="button" class="btn sm" data-act="pqDelta" data-d="1" ${q>=max?'disabled':''} aria-label="เพิ่มจำนวน">＋</button></div>${p.type==='stock'?`<small class="muted">สูงสุด ${max} ชิ้น</small>`:''}<span class="ptotal">รวม <b>${money(r2(price*q))}</b></span></div>`}
+function pqApply(w,n){if(!w||!ui.pq)return;const max=+w.dataset.max||1,pr=+w.dataset.price||0,q=Math.max(1,Math.min(max,Math.floor(n)||1));ui.pq.qty=q;
+ const inp=w.querySelector('input');inp.value=q;const [m,pl]=w.querySelectorAll('button');m.disabled=q<=1;pl.disabled=q>=max;w.querySelector('.ptotal b').textContent=money(r2(pr*q));
+ if(n>max)toast(max<99?'สินค้าคงเหลือ '+max+' ชิ้น':'ซื้อได้สูงสุด 99 ชิ้น','err')}
 function vProduct(id){const p=prodOf(id);if(!p||!p.active||!catActive(p.categoryId))return `<section class="container page">${empty('ไม่พบสินค้า หรือสินค้านี้ปิดการจำหน่ายแล้ว')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/products">กลับไปหน้ารายการสินค้า</a></div></section>`;
  const hasO=p.options&&p.options.length,sel=hasO?(optOf(p,ui.opt&&ui.opt[p.id])||p.options.find(o=>p.type==='preorder'||avail(o)>0)||p.options[0]):null;
  const pr=priceFor(p,me,sel),c=catOf(p.categoryId),stockN=hasO?avail(sel):p.stock;const out=p.type==='stock'&&stockN<=0;
@@ -616,7 +622,8 @@ function vProduct(id){const p=prodOf(id);if(!p||!p.active||!catActive(p.category
  <h1>${esc(p.name)}</h1><div class="price"><span class="bigprice">${money(pr.price)}</span>${pr.price<p.price?`<s>${money(p.price)}</s>`:''}</div>
  <p>${status}</p><div class="card" style="margin-top:12px"><div class="muted" style="font-size:.88em;margin-bottom:8px">ⓘ รายละเอียดสินค้า</div><div style="white-space:pre-line">${esc(p.description||'ไม่มีรายละเอียดสินค้า')}</div></div>
  ${hasO?`<div class="card" style="margin-top:12px"><div class="muted" style="font-size:.88em">☰ ตัวเลือกสินค้า</div>${p.options.map(o=>{const n=avail(o),oo=p.type==='stock'&&n<=0,pt=money(o.price);return `<button type="button" class="opt ${sel&&o.id===sel.id?'on':''} ${oo?'out':''}" data-act="pickOpt" data-id="${p.id}" data-o="${o.id}" ${oo?'disabled':''}><span><b>${esc(o.name)}</b><br><small class="muted">${oo?`<s>${pt}</s>`:pt}</small></span>${p.type==='stock'?(oo?badge('สินค้าหมด','err'):badge('เหลือ '+n+' ชิ้น','ok')):badge('พรีออเดอร์','info')}</button>`}).join('')}</div>`:''}
-  <div class="row" style="margin-top:18px">${me?`<button class="btn primary" data-act="openBuy" data-id="${p.id}" data-o="${sel?sel.id:''}" ${out?'disabled':''}>${out?'สินค้าหมด':(p.type==='preorder'?'สั่งพรีออเดอร์':'สั่งซื้อสินค้า')}</button>`:`<a class="btn primary" href="#/login">เข้าสู่ระบบเพื่อสั่งซื้อ</a>`}<a class="btn" href="#/products">← กลับ</a></div>
+  ${me&&!out?pqHtml(p,p.type==='stock'?stockN:99,pr.price):''}
+  <div class="row" style="margin-top:14px">${me?`<button class="btn primary" data-act="openBuy" data-id="${p.id}" data-o="${sel?sel.id:''}" ${out?'disabled':''}>${out?'สินค้าหมด':(p.type==='preorder'?'สั่งพรีออเดอร์':'สั่งซื้อสินค้า')}</button>`:`<a class="btn primary" href="#/login">เข้าสู่ระบบเพื่อสั่งซื้อ</a>`}<a class="btn" href="#/products">← กลับ</a></div>
  ${me?`<p class="muted" style="margin-top:12px">ยอดเงินในกระเป๋าของคุณ: <b>${money(me.balance)}</b></p>`:''}</div></div></section>`}
 function vLogin(msg){return `<section class="container page"><div class="card authbox"><h2>เข้าสู่ระบบ</h2>${msg?`<p class="muted">${esc(msg)}</p>`:''}
  <form data-form="login" class="fgrid" style="grid-template-columns:1fr"><label>อีเมลหรือเบอร์โทร<input name="email" type="text" required autocomplete="username"></label><label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><button class="btn primary block">เข้าสู่ระบบ</button></form>
@@ -893,9 +900,9 @@ const acts={
  openBell(){openBell()},
  notifRead(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs.forEach(n=>{if(to.includes(n.to))n.read=true})});closeModal();render()},
  notifClear(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs=db.notifs.filter(n=>!to.includes(n.to))});closeModal();render()},
- openBuy(el){if(!me)return nav('login');const p=prodOf(el.dataset.id);if(!p||!p.active)return toast('สินค้านี้ไม่พร้อมจำหน่าย','err');ui.buy={pid:p.id,qty:1,opt:el.dataset.o||''};buyModal()},
+ openBuy(el){if(!me)return nav('login');const p=prodOf(el.dataset.id);if(!p||!p.active)return toast('สินค้านี้ไม่พร้อมจำหน่าย','err');ui.buy={pid:p.id,qty:(ui.pq&&ui.pq.pid===p.id?ui.pq.qty:1),opt:el.dataset.o||''};buyModal()},
  pickOpt(el){ui.opt=ui.opt||{};ui.opt[el.dataset.id]=el.dataset.o;render()},
- buyQtyDelta(el){ui.buy.qty+= +el.dataset.d;buyModal()},
+ pqDelta(el){if(ui.pq)pqApply(el.closest('.pqty'),ui.pq.qty+ +el.dataset.d)},buyQtyDelta(el){ui.buy.qty+= +el.dataset.d;buyModal()},
  doBuy(){purchase()},
  /* admin */
  dashSet:A(el=>{ui.a[el.dataset.k]=el.dataset.k==='dayRange'?+el.dataset.v:el.dataset.v;render()}),
@@ -975,7 +982,8 @@ const chg={
  orderStatus:A(async el=>{const o=db.orders.find(x=>x.id===el.dataset.id),ns=el.value;if(!o||o.status===ns)return;
   if(ns==='cancelled'&&!await confirmBox(`ยกเลิกคำสั่งซื้อ ${o.no} และคืนเงิน ${money(o.total)} เข้ากระเป๋าสมาชิก${o.type==='stock'?' พร้อมคืนสต๊อกสินค้า':''}?`,'ยกเลิกและคืนเงิน',true)){render();return}
   if(commit(()=>setOrderStatus(o.id,ns)))toast('อัปเดตสถานะคำสั่งซื้อแล้ว','ok');render()}),
- buyQty(el){ui.buy.qty=parseInt(el.value,10)||1;buyModal()}
+ buyQty(el){ui.buy.qty=parseInt(el.value,10)||1;buyModal()},
+ pqSet(el){pqApply(el.closest('.pqty'),parseInt(el.value,10)||1)}
 };
 document.addEventListener('change',async e=>{const el=e.target;
  if(el.dataset.imgpick){handlePick(el);return}
