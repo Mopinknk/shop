@@ -368,6 +368,25 @@ body.isadm .modal h3{margin-bottom:8px}
 body.isadm #toasts{right:8px;bottom:8px;gap:6px}
 body.isadm .toast{padding:.5em .8em;font-size:.88em}
 body.isadm .fxbtn{width:38px;height:38px;left:8px;bottom:8px}
+/* ไม่ให้เลื่อนไปด้านข้าง: ตารางทุกอันเรียงเป็นการ์ดต่อแถว */
+body.isadm .abody{overflow-x:hidden}
+body.isadm .tw{overflow-x:visible}
+body.isadm table.rt,body.isadm table.rt tbody{display:block;width:100%}
+body.isadm table.rt thead{display:none}
+body.isadm table.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--surface);align-items:start}
+body.isadm table.rt td{display:block;padding:0;border:0;min-width:0;text-align:left!important;word-break:break-word;font-size:.95em}
+body.isadm table.rt td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:.78em;color:var(--muted);margin-bottom:1px}
+body.isadm table.rt td[data-l=""],body.isadm table.rt td[colspan]{grid-column:1/-1}
+body.isadm table.rt td select{min-width:0!important;width:100%}
+body.isadm table.rt td .row{flex-wrap:wrap!important}
+body.isadm table.rt td:empty{display:none}
+body.isadm table.rh,body.isadm table.rh tbody{display:block;width:100%}
+body.isadm table.rh tr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+body.isadm table.rh td{padding:0;border:0;min-width:0;word-break:break-word}
+body.isadm table.rh td:first-child:not(:only-child){flex:1 1 100%}
+body.isadm .card pre,body.isadm .modal pre{overflow-x:auto;max-width:100%}
+body.isadm .modal table{width:100%}
+body.isadm .chart{max-width:100%}
 }
 </style>
 </head>
@@ -411,7 +430,8 @@ const SB_URL='https://epowmjuksxlduzpvniyf.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwb3dtanVrc3hsZHV6cHZuaXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNjAyNDcsImV4cCI6MjExMTgzNjI0N30.5a-4pSBfPcnD9-_d6rhC5G5kZx-A27BcYBUnUAyXE9U'; // anon key (เปิดเผยฝั่งเบราว์เซอร์ได้ แต่ต้องตั้ง RLS)
 const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4'; // id ของแถวที่เก็บข้อมูลร้านนี้
 const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',snow:false,snowLevel:'mid',musicUrl:'',musicVol:40};
-const FONTS=['Prompt','Kanit','Sarabun','Noto Sans Thai','Mitr','Athiti','ระบบ (System)'];
+const FONTS=['Prompt','Kanit','Sarabun','Noto Sans Thai','Mitr','Athiti','Itim','ระบบ (System)'];
+const FONT_W={Itim:'400'}; /* ฟอนต์ที่มีน้ำหนักเดียว ต้องขอเฉพาะน้ำหนักที่มี ไม่งั้น Google Fonts ตอบ error */
 const BANKS=['กสิกรไทย (KBANK)','ไทยพาณิชย์ (SCB)','กรุงเทพ (BBL)','กรุงไทย (KTB)','กรุงศรีอยุธยา (BAY)','ทหารไทยธนชาต (ttb)','ออมสิน (GSB)','ธ.ก.ส. (BAAC)','พร้อมเพย์ (PromptPay)'];
 const DEF_LEVELS=['ทั่วไป','Silver','Gold','VIP'];
 const levels=()=>Array.isArray(db.levels)&&db.levels.length?db.levels:DEF_LEVELS;
@@ -578,7 +598,7 @@ function seed(){
 function contrast(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return'#fff';const n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255;return(0.299*r+0.587*g+0.114*b)>165?'#111827':'#ffffff'}
 function fontStack(f){return f==='ระบบ (System)'?'system-ui,-apple-system,"Segoe UI",sans-serif':`'${f}',system-ui,sans-serif`}
 const loadedFonts=new Set();
-function loadFont(f){if(!f||f==='ระบบ (System)'||loadedFonts.has(f))return;loadedFonts.add(f);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}
+function loadFont(f){if(!f||f==='ระบบ (System)'||loadedFonts.has(f))return;loadedFonts.add(f);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@'+(FONT_W[f]||'400;500;600;700;800')+'&display=swap';document.head.appendChild(l)}
 function applyTheme(s,el){el=el||document.documentElement;const st=el.style;
  st.setProperty('--primary',s.primary);st.setProperty('--secondary',s.secondary);st.setProperty('--bg',s.bg);st.setProperty('--surface',s.surface);st.setProperty('--text',s.text);
  st.setProperty('--on-primary',contrast(s.primary));st.setProperty('--on-secondary',contrast(s.secondary));
@@ -1301,6 +1321,14 @@ const musicFx={p:null,ready:false,url:'',vol:40,playing:false,want:false,off:fal
   this.build();this.arm();this.ui()},
  test(url,vol){this.set(url,vol);this.off=false;this.play()}};
 function applyFx(s){s=s||{};snowFx.set(!!s.snow,s.snowLevel);musicFx.set(s.musicUrl,s.musicVol)}
+
+/* ---------- ติดป้ายหัวคอลัมน์ให้ตารางหลังบ้าน (ใช้แสดงแบบการ์ดบนมือถือ) ---------- */
+function labelTables(){document.querySelectorAll('body.isadm table:not(.scrtbl)').forEach(t=>{
+ const ths=[...t.querySelectorAll('thead th')];
+ if(ths.length){const h=ths.map(x=>x.textContent.trim());t.classList.add('rt');
+  t.querySelectorAll('tbody tr').forEach(tr=>{[...tr.children].forEach((td,i)=>{if(td.tagName==='TD'&&!td.hasAttribute('colspan')&&h[i]!==undefined)td.setAttribute('data-l',h[i])})})}
+ else if(!t.querySelector('th'))t.classList.add('rh')})}
+let ltQ=0;new MutationObserver(()=>{if(ltQ)return;ltQ=requestAnimationFrame(()=>{ltQ=0;labelTables()})}).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- Init ---------- */
 db=load();if(purged)save();
