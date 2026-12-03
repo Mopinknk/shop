@@ -711,7 +711,6 @@ function openProductForm(id){const p=id?prodOf(id):null;const d=p||{name:'',cate
  <label>ประเภทสินค้า<select name="type" data-change="prodTypeSwitch"><option value="stock" ${d.type==='stock'?'selected':''}>พร้อมส่ง (In Stock)</option><option value="preorder" ${d.type==='preorder'?'selected':''}>พรีออเดอร์ (Pre-Order)</option></select></label>
  <label>ราคาปกติ (บาท) *<input name="price" type="number" min="0" step="0.01" value="${esc(d.price)}"></label>
  <label>ราคาสำหรับตัวแทน (บาท)<input name="agentPrice" type="number" min="0" step="0.01" placeholder="เว้นว่าง = ใช้ราคาปกติ" value="${d.agentPrice!=null?esc(d.agentPrice):''}"></label>
- <label id="stockBox" class="full" ${d.type==='stock'?'':'hidden'}>รายการสินค้าในสต๊อก — สต๊อก 1 ชิ้นพิมพ์ได้หลายบรรทัด แล้วคั่นชิ้นถัดไปด้วยบรรทัดที่มีแค่เครื่องหมาย !<textarea name="stockItems" data-spv rows="8" placeholder="สต๊อกชิ้นที่ 1 (พิมพ์กี่บรรทัดก็ได้)&#10;!&#10;สต๊อกชิ้นที่ 2&#10;!&#10;สต๊อกชิ้นที่ 3">${esc((d.items||[]).filter(i=>!i.sold).map(i=>i.text).join('\n!\n'))}</textarea><div class="spv" style="margin-top:6px;padding:10px;border-radius:10px;background:var(--soft)"></div></label>
  <div class="full optbox"><b>ตัวเลือกสินค้า</b> <span class="muted">(ไม่บังคับ)</span>
   <p class="muted" style="margin:4px 0 10px;font-size:.88em">ใช้เมื่อสินค้าเดียวมีหลายแบบ เช่น สี ขนาด หรือแพ็กเกจ โดยแต่ละแบบตั้งราคาเองได้ ถ้าไม่มีให้ข้ามส่วนนี้ได้เลย</p>
   <div id="optRows">${(d.options||[]).map(o=>optRow(o.name,o.price)).join('')}</div>
@@ -964,7 +963,7 @@ const chg={
  sendDProd:A(el=>{ui.send.dest[el.dataset.id]={pid:el.value,oid:''};openSend()}),sendDOpt:A(el=>{ui.send.dest[el.dataset.id]={pid:sendDest(el.dataset.id).pid,oid:el.value};openSend()}),
  scrTpl:A(el=>{const f=findScr(el.dataset.id);if(f)commit(()=>{f[1].tplId=el.value});accRefresh()}),
  sendAll:A(el=>{ui.send.all=el.value;accSelFree().forEach(id=>{ui.send.tpl[id]=el.value});openSend()}),sendTpl:A(el=>{ui.send.tpl[el.dataset.id]=el.value;openSend()}),
- prodTypeSwitch:A(el=>{const s=el.value==='stock';$('#stockBox').hidden=!s;$('#etaBox').hidden=s;$('#etaNoteBox').hidden=s}),
+ prodTypeSwitch:A(el=>{const s=el.value==='stock';$('#etaBox').hidden=s;$('#etaNoteBox').hidden=s}),
  prodToggle:A(el=>{commit(()=>{prodOf(el.dataset.id).active=el.checked});render()}),
  catToggle:A(el=>{commit(()=>{catOf(el.dataset.id).active=el.checked});render()}),
  banToggle:A(el=>{commit(()=>{db.banners.find(b=>b.id===el.dataset.id).active=el.checked});render()}),
@@ -1088,7 +1087,7 @@ const forms={
   optSync(f);const opts=[];for(const ln of (f.options.value||'').split('\n').map(x=>x.trim()).filter(Boolean)){const k=ln.lastIndexOf('|'),nm=(k>=0?ln.slice(0,k):ln).trim(),pv=parseFloat(k>=0?ln.slice(k+1):'');if(!nm||!(pv>=0))return toast('ตัวเลือก "'+(nm||'(ไม่มีชื่อ)')+'" ยังกรอกไม่ครบ กรุณาใส่ทั้งชื่อและราคา หรือกดปุ่ม ✕ เพื่อลบ','err');if(opts.some(o=>o.name===nm))return toast('ชื่อตัวเลือกซ้ำ: '+nm,'err');opts.push({name:nm,price:pv})}
   if(!opts.length&&!(price>=0))return toast('ราคาไม่ถูกต้อง','err');
   const ap=f.agentPrice.value.trim()===''?null:parseFloat(f.agentPrice.value);if(ap!==null&&!(ap>=0))return toast('ราคาตัวแทนไม่ถูกต้อง','err');
-  const lines=type==='stock'&&!opts.length?parseItems(f.stockItems.value):null;
+  const lines=null;
   const data={name,categoryId:f.categoryId.value,type,price:opts.length?Math.min(...opts.map(o=>o.price)):price,agentPrice:ap,stock:0,etaDate:type==='preorder'?f.etaDate.value:'',etaNote:type==='preorder'?f.etaNote.value.trim():'',description:f.description.value.trim(),image:imgState.prod||'',active:f.active.checked};
   if(commit(()=>{let p;if(id){p=prodOf(id);Object.assign(p,data)}else{data.id=uid();data.items=[];data.createdAt=new Date().toISOString();data.order=db.products.reduce((m,x)=>Math.max(m,x.order||0),-1)+1;db.products.push(data);p=data}
   if(opts.length||(p.options&&p.options.length)){const old=p.options||[],next=opts.map(o=>{const m=old.find(x=>x.name===o.name);return m?{...m,price:o.price}:{id:uid(),name:o.name,price:o.price,items:[]}});for(const m of old)if(!next.some(n=>n.id===m.id)&&(m.items||[]).some(i=>i.sold))throw new Error('ตัวเลือก "'+m.name+'" มีรายการที่ขายแล้ว ลบไม่ได้');p.options=next}
