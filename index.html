@@ -87,6 +87,25 @@ td.num,th.num{text-align:right}
 .bellb i{position:absolute;top:-4px;right:-4px;background:var(--err);color:#fff;font-style:normal;font-size:.7em;min-width:18px;height:18px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
 .blogo{width:34px;height:34px;border-radius:10px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-weight:700;font-size:.85em;flex:none}
 .navhead,.navbd,.mobonly{display:none}
+.umenu{position:relative}
+.ubtn{display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.ubtn:hover{border-color:var(--primary)}
+.uav{width:30px;height:30px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-weight:700;font-size:.85em;flex:none}.uav.big{width:44px;height:44px;font-size:1.1em}
+.ubal{color:var(--primary);font-weight:700;font-size:.9em}.uname{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9em}.ucar{font-size:.7em;color:var(--muted)}
+.upanel{display:none;position:absolute;right:0;top:calc(100% + 8px);width:300px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:10px;z-index:70}
+.umenu.open .upanel{display:block}
+.uhead{display:flex;gap:10px;align-items:center;padding:6px 6px 10px}.uh1,.uh2{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ubox{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.uitem{display:flex;align-items:center;gap:10px;width:100%;padding:.6em .7em;border:0;background:none;border-radius:10px;color:var(--text);font:inherit;text-align:left;cursor:pointer;text-decoration:none}
+.uitem:hover{background:var(--soft);color:var(--primary)}.uitem span{width:22px;text-align:center}.uitem.out{color:var(--err)}
+.ucnt{margin-left:auto;font-style:normal;background:var(--err);color:#fff;border-radius:99px;font-size:.75em;padding:0 7px}
+.upanel hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.acct{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:start}
+.anav{display:flex;flex-direction:column;gap:4px;position:sticky;top:76px}
+.anav a{display:flex;gap:10px;align-items:center;padding:.65em .9em;border-radius:10px;color:var(--text);background:var(--surface);border:1px solid var(--line)}
+.anav a.on,.anav a:hover{background:var(--soft);color:var(--primary);border-color:var(--primary)}
+.icard{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.icard:last-child{border-bottom:0}
+@media(max-width:860px){.acct{grid-template-columns:1fr}.anav{flex-direction:row;overflow-x:auto;position:static;padding-bottom:4px}.anav a{white-space:nowrap;flex:none}.ubal,.ucar{display:inline}.uname{display:none}}
 @keyframes navin{from{transform:translateX(-100%)}to{transform:none}}
 @media(max-width:860px){.mob{display:inline-flex}
 .hrow{flex-wrap:wrap;gap:8px}
@@ -514,19 +533,30 @@ async function handlePick(el){const key=el.dataset.imgpick,file=el.files&&el.fil
    =================================================================== */
 function bellBtn(){const n=myNotifs().filter(x=>!x.read).length;return `<button class="btn sm ghost bellb" data-act="openBell" aria-label="แจ้งเตือน">${n?`<i>${n>99?'99+':n}</i>`:''}</button>`}
 const brandLogo=s=>s.logo?`<img src="${s.logo}" alt="">`:`<span class="blogo">${esc(Array.from(String(s.storeName||'M').trim().replace(/^[เแโใไ]/,''))[0]||'M').toUpperCase()}</span>`;
+function userMenu(u){const ini=esc(Array.from(String(u.name||'?').trim())[0]||'?').toUpperCase();
+ const n=myNotifs().filter(x=>!x.read).length;
+ const I=(href,ico,t)=>`<a class="uitem" href="#/${href}"><span>${ico}</span>${t}</a>`;
+ return `<div class="umenu"><button class="ubtn" data-act="toggleUmenu" aria-haspopup="true" aria-label="เมนูบัญชีของฉัน"><span class="uav">${ini}</span><span class="ubal">${money(u.balance)}</span><span class="uname">${esc(u.name)}</span><span class="ucar">▾</span></button>
+ <div class="upanel" role="menu"><div class="uhead"><span class="uav big">${ini}</span><div style="min-width:0"><b class="uh1">${esc(u.name)}</b><small class="muted uh2">${esc(u.email)}</small><div>${roleBadge(u.role)}</div></div></div>
+ <div class="ubox"><div><small class="muted">ยอดเงินคงเหลือ</small><div class="bal" style="font-size:1.3em">${money(u.balance)}</div></div><a class="btn sm primary" href="#/topup">เติมเงิน</a></div>
+ ${I('account','👤','โปรไฟล์ของฉัน')}${I('account/settings','⚙️','ตั้งค่าบัญชี / เปลี่ยนรหัสผ่าน')}<hr>
+ ${I('account/items','🎁','สินค้าที่ซื้อแล้ว')}${I('account/orders','🧾','ประวัติการสั่งซื้อ')}${I('account/topups','💳','ประวัติการเติมเงิน')}${I('account/wallet','👛','รายการเคลื่อนไหวของกระเป๋า')}<hr>
+ <button class="uitem" data-act="openBell"><span>🔔</span>การแจ้งเตือน${n?`<em class="ucnt">${n>99?'99+':n}</em>`:''}</button>
+ ${u.role==='admin'?I('admin','🛠️','แดชบอร์ดผู้ดูแล'):''}
+ <button class="uitem out" data-act="logout"><span>🚪</span>ออกจากระบบ</button></div></div>`}
 function storeHeader(r){const s=db.settings,u=me;const L=(p,t)=>`<a href="#/${p}" class="${(r[0]||'')===p?'on':''}">${t}</a>`;
  return `<header class="sh"><div class="container hrow">
  <button class="btn ghost sm mob" data-act="toggleNav" aria-label="เมนู">☰</button>
  <a class="brand" href="#/">${brandLogo(s)}<b>${esc(s.storeName)}</b></a>
  <div class="navbd ${ui.nav?'open':''}" data-act="toggleNav"></div>
- <nav class="nav ${ui.nav?'open':''}"><div class="navhead"><a class="brand" href="#/">${brandLogo(s)}<b>${esc(s.storeName)}</b></a><button class="btn ghost sm" data-act="toggleNav" aria-label="ปิดเมนู">✕</button></div>${L('','หน้าแรก')}${L('categories','หมวดหมู่')}${L('products','สินค้าทั้งหมด')}${u?L('orders','คำสั่งซื้อ'):''}${u?L('topup','เติมเงิน'):''}${u?`<div class="mobonly"><hr>${L('account',esc(u.name))}${u.role==='admin'?L('admin','แดชบอร์ดผู้ดูแล'):''}<button class="btn ghost" data-act="logout">ออกจากระบบ</button></div>`:`<div class="mobonly"><hr>${L('login','เข้าสู่ระบบ')}${L('register','สมัครสมาชิก')}</div>`}</nav>
+ <nav class="nav ${ui.nav?'open':''}"><div class="navhead"><a class="brand" href="#/">${brandLogo(s)}<b>${esc(s.storeName)}</b></a><button class="btn ghost sm" data-act="toggleNav" aria-label="ปิดเมนู">✕</button></div>${L('','หน้าแรก')}${L('categories','หมวดหมู่')}${L('products','สินค้าทั้งหมด')}${u?L('orders','คำสั่งซื้อ'):''}${u?L('topup','เติมเงิน'):''}${u?'':`<div class="mobonly"><hr>${L('login','เข้าสู่ระบบ')}${L('register','สมัครสมาชิก')}</div>`}</nav>
  <form class="hsearch" data-form="hsearch" ${ui.search?'':'hidden'}><input name="q" placeholder="ค้นหาสินค้า..." autocomplete="off"><button class="btn primary sm">ค้นหา</button></form>
- <div class="hact"><button class="btn sm ghost" data-act="toggleSearch" aria-label="ค้นหาสินค้า" title="ค้นหาสินค้า"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>${u?`${bellBtn()}<a class="chip" href="#/topup" title="ยอดเงินคงเหลือ">${money(u.balance)}</a><a class="btn sm hide-m" href="#/account">${esc(u.name)}</a>${u.role==='admin'?'<a class="btn sm secondary hide-m" href="#/admin">แดชบอร์ด</a>':''}<button class="btn sm ghost hide-m" data-act="logout">ออกจากระบบ</button>`:`<a class="btn sm" href="#/login">เข้าสู่ระบบ</a><a class="btn sm primary hide-m" href="#/register">สมัครสมาชิก</a>`}</div>
+ <div class="hact"><button class="btn sm ghost" data-act="toggleSearch" aria-label="ค้นหาสินค้า" title="ค้นหาสินค้า"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>${u?`${bellBtn()}${userMenu(u)}`:`<a class="btn sm" href="#/login">เข้าสู่ระบบ</a><a class="btn sm primary hide-m" href="#/register">สมัครสมาชิก</a>`}</div>
  </div></header>`}
 function storeLayout(r){let main;const need=['account','topup','orders'];
  if(need.includes(r[0])&&!me){main=vLogin('กรุณาเข้าสู่ระบบก่อนใช้งานหน้านี้')}
  else switch(r[0]){case undefined:main=vHome();break;case 'categories':main=vCategories();break;case 'category':main=vCategory(r[1]);break;case 'products':main=vProducts();break;case 'product':main=vProduct(r[1]);break;
-  case 'login':main=me?vAccount():vLogin();break;case 'register':main=me?vAccount():vRegister();break;case 'account':main=vAccount();break;case 'topup':main=vTopup();break;case 'orders':main=vOrders();break;default:main=`<section class="container page">${empty('ไม่พบหน้าที่ต้องการ')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/">กลับหน้าแรก</a></div></section>`}
+  case 'login':main=me?vAccount():vLogin();break;case 'register':main=me?vAccount():vRegister();break;case 'account':main=vAccount(r[1]);break;case 'topup':main=vTopup();break;case 'orders':main=vOrders();break;default:main=`<section class="container page">${empty('ไม่พบหน้าที่ต้องการ')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/">กลับหน้าแรก</a></div></section>`}
  return (db.settings.announce?`<div class="announce">${esc(db.settings.announce)}</div>`:'')+storeHeader(r)+`<main>${main}</main><footer class="foot"><div class="container">© ${new Date().getFullYear()} ${esc(db.settings.storeName)} • ${/^https?:\/\//i.test(db.settings.footerLink||'')?`<a href="${esc(db.settings.footerLink)}" target="_blank" rel="noopener noreferrer">Make By Mopink Store</a>`:'Make By Mopink Store'}</div></footer>`}
 function pcard(p){const pr=priceFor(p,me),c=catOf(p.categoryId);
  const stock=p.type==='stock'?(p.stock>0?`<span class="ok-t">พร้อมส่ง • เหลือ ${p.stock} ชิ้น</span>`:'<span class="err-t">สินค้าหมด</span>'):`<span class="pre-t">พรีออเดอร์${p.etaDate?' • คาดว่าเข้า '+fday(p.etaDate):''}</span>`;
@@ -591,14 +621,30 @@ function vRegister(){return `<section class="container page"><div class="card au
  <p style="text-align:center">มีบัญชีอยู่แล้ว? <a href="#/login" style="color:var(--primary)">เข้าสู่ระบบ</a></p></div></section>`}
 function txTable(list){if(!list.length)return empty('ยังไม่มีรายการ');
  return `<div class="tw"><table><thead><tr><th>วันที่</th><th>ประเภท</th><th>อ้างอิง</th><th class="num">จำนวนเงิน</th><th class="num">คงเหลือ</th></tr></thead><tbody>${list.map(t=>`<tr><td>${fdate(t.createdAt)}</td><td>${badge(TXT[t.type]||t.type,t.type==='purchase'?'warn':'ok')}</td><td>${esc(t.ref)}<br><small class="muted">${esc(t.note)}</small></td><td class="num ${t.amount>=0?'pos':'neg'}">${t.amount>=0?'+':''}${money(t.amount)}</td><td class="num">${money(t.balanceAfter)}</td></tr>`).join('')}</tbody></table></div>`}
-function vAccount(){const u=me,tx=db.tx.filter(t=>t.userId===u.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,60);
- const orders=db.orders.filter(o=>o.userId===u.id).length;
- return `<section class="container page"><h1>บัญชีของฉัน</h1><div class="two">
- <div class="card"><p class="muted">ยอดเงินคงเหลือ</p><div class="bal">${money(u.balance)}</div><div class="row" style="margin:10px 0"><a class="btn primary" href="#/topup">เติมเงิน</a><a class="btn" href="#/orders">คำสั่งซื้อ (${orders})</a></div>
- <p>${roleBadge(u.role)} ${badge('ระดับ: '+u.level,'sp')}</p><p class="muted">สมัครเมื่อ ${fday(u.createdAt)}</p></div>
- <div class="card"><h3>ข้อมูลส่วนตัว</h3><form data-form="profile" class="fgrid"><label class="full">อีเมล<input value="${esc(u.email)}" disabled></label><label>ชื่อ-นามสกุล<input name="name" required maxlength="80" value="${esc(u.name)}"></label><label>เบอร์โทรศัพท์<input name="phone" maxlength="20" value="${esc(u.phone)}"></label><div class="full row end"><button class="btn primary">บันทึกข้อมูล</button></div></form></div></div>
- <div class="two" style="margin-top:18px"><div class="card"><h3>เปลี่ยนรหัสผ่าน</h3><form data-form="password" class="fgrid" style="grid-template-columns:1fr"><label>รหัสผ่านปัจจุบัน<input type="password" name="cur" required></label><label>รหัสผ่านใหม่ (6 ตัวอักษรขึ้นไป)<input type="password" name="pw" minlength="6" required></label><label>ยืนยันรหัสผ่านใหม่<input type="password" name="pw2" minlength="6" required></label><button class="btn primary">เปลี่ยนรหัสผ่าน</button></form></div>
- <div class="card"><h3>ประวัติรายการใช้จ่ายและเติมเงิน</h3>${txTable(tx)}</div></div></section>`}
+function vAccount(tab){const u=me;tab=tab||'profile';
+ const TABS=[['profile','👤','โปรไฟล์ของฉัน'],['settings','⚙️','ตั้งค่า / รหัสผ่าน'],['items','🎁','สินค้าที่ซื้อแล้ว'],['orders','🧾','ประวัติการสั่งซื้อ'],['topups','💳','ประวัติการเติมเงิน'],['wallet','👛','รายการกระเป๋าเงิน']];
+ if(!TABS.some(t=>t[0]===tab))tab='profile';
+ const orders=db.orders.filter(o=>o.userId===u.id);
+ let body='';
+ if(tab==='profile'){
+  body=`<div class="two"><div class="card"><p class="muted">ยอดเงินคงเหลือ</p><div class="bal">${money(u.balance)}</div><div class="row" style="margin:10px 0"><a class="btn primary" href="#/topup">เติมเงิน</a><a class="btn" href="#/account/orders">คำสั่งซื้อ (${orders.length})</a></div>
+  <p>${roleBadge(u.role)} ${badge('ระดับ: '+u.level,'sp')}</p><p class="muted">สมัครเมื่อ ${fday(u.createdAt)}</p></div>
+  <div class="card"><h3>ข้อมูลส่วนตัว</h3><form data-form="profile" class="fgrid"><label class="full">อีเมล<input value="${esc(u.email)}" disabled></label><label>ชื่อ-นามสกุล<input name="name" required maxlength="80" value="${esc(u.name)}"></label><label>เบอร์โทรศัพท์<input name="phone" maxlength="20" value="${esc(u.phone)}"></label><div class="full row end"><button class="btn primary">บันทึกข้อมูล</button></div></form></div></div>`}
+ else if(tab==='settings'){
+  body=`<div class="card" style="max-width:520px"><h3>เปลี่ยนรหัสผ่าน</h3><form data-form="password" class="fgrid" style="grid-template-columns:1fr"><label>รหัสผ่านปัจจุบัน<input type="password" name="cur" required autocomplete="current-password"></label><label>รหัสผ่านใหม่ (6 ตัวอักษรขึ้นไป)<input type="password" name="pw" minlength="6" required autocomplete="new-password"></label><label>ยืนยันรหัสผ่านใหม่<input type="password" name="pw2" minlength="6" required autocomplete="new-password"></label><button class="btn primary">เปลี่ยนรหัสผ่าน</button></form></div>
+  <div class="card" style="max-width:520px;margin-top:16px"><h3>ข้อมูลบัญชี</h3><p class="muted" style="margin:0">อีเมลเข้าสู่ระบบ: <b style="color:var(--text)">${esc(u.email)}</b><br>หากต้องการเปลี่ยนชื่อหรือเบอร์โทร ไปที่แท็บ "โปรไฟล์ของฉัน"</p></div>`}
+ else if(tab==='orders'){
+  body=`<div class="card"><h3>ประวัติการสั่งซื้อ</h3><div class="tabs">${[['','ทั้งหมด'],['stock','สินค้าพร้อมส่ง'],['preorder','สินค้าพรีออเดอร์']].map(t=>`<button class="${ui.ordTab===t[0]?'on':''}" data-act="ordTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${memberOrdersHtml()}</div>`}
+ else if(tab==='items'){
+  const l=orders.filter(o=>o.status!=='cancelled').sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  body=`<div class="card"><h3>สินค้าที่ซื้อแล้ว</h3>${l.length?l.map(o=>{const has=o.type==='stock'&&o.items&&o.items.length;return `<div class="icard"><div><b>${esc(o.name)}</b> <span class="muted">× ${o.qty}</span><br><small class="muted">${esc(o.no)} • ${fdate(o.createdAt)}</small><br>${typeBadge(o.type)} ${stBadge(o.status)}</div><div class="row">${has?`<button class="btn sm primary" data-act="orderView" data-id="${o.id}">ดูข้อมูลสินค้า</button><button class="btn sm" data-act="copyReceipt" data-id="${o.id}">คัดลอกข้อมูล</button>`:`<button class="btn sm" data-act="orderView" data-id="${o.id}">รายละเอียด</button>`}</div></div>`}).join(''):empty('ยังไม่มีสินค้าที่ซื้อ')}</div>`}
+ else if(tab==='topups'){
+  const mine=db.topups.filter(t=>t.userId===u.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  body=`<div class="card"><div class="row between"><h3 style="margin:0">ประวัติการเติมเงิน</h3><a class="btn sm primary" href="#/topup">+ เติมเงิน</a></div>${mine.length?`<div class="tw" style="margin-top:12px"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th class="num">จำนวน</th><th>สถานะ</th></tr></thead><tbody>${mine.map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td class="num">${amtTxt(t)}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.status==='rejected'&&t.note?`<br><small class="muted">${esc(t.note)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีประวัติการเติมเงิน')}</div>`}
+ else{
+  const tx=db.tx.filter(t=>t.userId===u.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,60);
+  body=`<div class="card"><h3>รายการเคลื่อนไหวของกระเป๋าเงิน</h3>${txTable(tx)}</div>`}
+ return `<section class="container page"><h1>บัญชีของฉัน</h1><div class="acct"><nav class="anav">${TABS.map(t=>`<a href="#/account${t[0]==='profile'?'':'/'+t[0]}" class="${tab===t[0]?'on':''}"><span>${t[1]}</span>${t[2]}</a>`).join('')}</nav><div>${body}</div></div></section>`}
 function vTopup(){const u=me,banks=db.banks.filter(b=>b.active&&b.showOnStore).sort((a,b)=>(b.primary?1:0)-(a.primary?1:0));
  const mine=db.topups.filter(t=>t.userId===u.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  return `<section class="container page"><h1>เติมเงิน</h1><div class="two"><div class="card"><div class="row between"><span class="muted">ยอดเงินคงเหลือ</span><b class="bal" style="font-size:1.5em">${money(u.balance)}</b></div>
@@ -817,7 +863,7 @@ const A=fn=>{fn.admin=true;return fn};
 const acts={
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
- toggleNav(){ui.nav=!ui.nav;render()},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
+ toggleNav(){ui.nav=!ui.nav;render()},toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
  logout(){try{localStorage.removeItem(SES)}catch(e){}toast('ออกจากระบบแล้ว');nav('')},
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
@@ -893,6 +939,7 @@ const acts={
 function fixPrimary(){if(!db.banks.length)return;let found=false;db.banks.forEach(b=>{if(b.primary&&!found)found=true;else b.primary=false});if(!found)db.banks[0].primary=true}
 function moveItem(arr,id,dir,pred){const full=[...db[arr]].sort(byOrder);const view=pred?full.filter(pred):full;const i=view.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=view.length)return;
  commit(()=>{const f2=[...db[arr]].sort(byOrder);f2.forEach((x,k)=>x.order=k);const a=db[arr].find(x=>x.id===view[i].id),b=db[arr].find(x=>x.id===view[j].id);const t=a.order;a.order=b.order;b.order=t})}
+document.addEventListener('click',e=>{document.querySelectorAll('.umenu.open').forEach(m=>{if(!m.contains(e.target)||e.target.closest('a.uitem,button.uitem'))m.classList.remove('open')})},true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const h=acts[el.dataset.act];if(!h)return;
  if(h.admin&&!isAdmin()){toast('ไม่มีสิทธิ์ใช้งานส่วนนี้','err');return}
  if(el.tagName==='A'&&el.dataset.act!=='goType'){e.preventDefault()}
