@@ -298,6 +298,77 @@ a.stat:hover{border-color:var(--primary)}
 .fxbtn svg{display:block}.fxbtn.mute{color:var(--muted)}
 .fxbtn.on{background:var(--primary);color:var(--on-primary);border-color:transparent}
 @media print{#snowfx,.fxbtn,#ytfx{display:none}}
+/* ===== หลังบ้านบนมือถือ: ย่อขนาดให้กะทัดรัด (หน้าร้านและจอคอมไม่เปลี่ยน) ===== */
+@media(max-width:700px){
+body.isadm{--radius:10px;font-size:13px}
+body.isadm .adm{font-size:13px;line-height:1.45}
+body.isadm h1{font-size:1.4em}body.isadm h2{font-size:1.15em}body.isadm h3{font-size:1.05em;margin:.1em 0 .4em}body.isadm h4{font-size:.95em}
+/* แถบบน + เมนูข้าง */
+body.isadm .atop{padding:6px 10px;gap:6px;flex-wrap:nowrap}
+body.isadm .atop h2.atitle{font-size:1em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;margin:0}
+body.isadm .atop .grow{display:none}
+body.isadm .atop .btn{padding:.3em .6em;font-size:.8em}
+body.isadm .atop .mob{padding:.25em .5em}
+body.isadm .side{width:220px;padding:10px}
+body.isadm .side .brand{margin-bottom:10px;font-size:1em}
+body.isadm .side a{padding:.45em .7em;font-size:.92em;margin-bottom:1px}
+body.isadm .abody{padding:8px}
+/* การ์ด / ปุ่ม / ฟอร์ม */
+body.isadm .card{padding:10px}
+body.isadm .row{gap:6px}
+body.isadm .btn{padding:.4em .8em;font-size:.88em;border-radius:8px}
+body.isadm .btn.sm{padding:.25em .6em;font-size:.8em}
+body.isadm input,body.isadm select,body.isadm textarea{padding:.4em .6em;font-size:.92em;border-radius:8px}
+body.isadm input[type=color]{height:34px}
+body.isadm label{font-size:.82em;gap:3px}
+body.isadm .fgrid{gap:8px}
+body.isadm .toolbar{gap:6px;margin-bottom:8px}
+body.isadm .toolbar>*{flex:1 1 110px}
+body.isadm .badge{font-size:.72em;padding:.05em .5em}
+body.isadm .tabs{gap:4px;margin-bottom:8px}
+body.isadm .tabs button{padding:.25em .7em;font-size:.85em}
+body.isadm .sw{width:36px;height:20px}
+body.isadm .sw span:before{width:14px;height:14px;left:3px;top:3px}
+body.isadm .sw input:checked+span:before{transform:translateX(16px)}
+body.isadm .empty{padding:22px 8px}
+/* ตาราง */
+body.isadm table{font-size:.85em}
+body.isadm th,body.isadm td{padding:6px 8px}
+body.isadm .thumb{width:34px;height:34px;border-radius:6px}
+/* สถิติ / แดชบอร์ด */
+body.isadm .stats,body.isadm .abody .stats{grid-template-columns:repeat(2,1fr)!important;gap:6px;margin-bottom:8px}
+body.isadm .stats .card{padding:8px 10px}
+body.isadm .stat{font-size:.8em}
+body.isadm .stat b{font-size:1.1em}
+body.isadm .two{gap:10px}
+body.isadm .bal{font-size:1.5em}
+/* หน้าจัดการบัญชี/จอ */
+body.isadm .accwrap{padding:8px}
+body.isadm .accbar{padding:8px;margin-top:8px!important}
+body.isadm .accsum{font-size:.78em!important;line-height:1.5}
+body.isadm .acccard{padding:8px;margin-top:8px!important}
+body.isadm .acchead{min-height:28px;font-size:.92em}
+body.isadm .accbody{margin-top:6px;padding-top:6px}
+body.isadm .acch-act .btn{padding:.25em .55em;font-size:.78em}
+body.isadm .scrtbl tr{padding:6px 8px;gap:2px 6px;margin-bottom:5px;border-radius:8px}
+body.isadm .scrtbl td{font-size:.85em}
+body.isadm .scrtbl .c-act .btn{padding:.22em .6em;font-size:.78em}
+body.isadm .scrtbl .c-tpl select{padding:.25em .4em}
+body.isadm .optrow{gap:6px;margin-bottom:6px}
+/* หน้าตั้งค่าอื่น ๆ */
+body.isadm .imgf{padding:8px;gap:8px}
+body.isadm .imgprev{width:80px;height:60px}
+body.isadm .colors{grid-template-columns:repeat(2,1fr);gap:8px}
+body.isadm .pv{padding:8px}
+body.isadm .pvhero{height:70px}
+/* หน้าต่างป๊อปอัป + ข้อความแจ้ง */
+body.isadm .overlay{padding:8px}
+body.isadm .modal{padding:12px;border-radius:12px;max-width:100%}
+body.isadm .modal h3{margin-bottom:8px}
+body.isadm #toasts{right:8px;bottom:8px;gap:6px}
+body.isadm .toast{padding:.5em .8em;font-size:.88em}
+body.isadm .fxbtn{width:38px;height:38px;left:8px;bottom:8px}
+}
 </style>
 </head>
 <body>
@@ -896,7 +967,7 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  if(r[0]==='admin'){if(!me||me.role!=='admin'){if(me){toast('คุณไม่มีสิทธิ์เข้าถึงระบบหลังบ้าน','err')}nav(me?'':'login');return}
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
- $('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
+ document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000)}
 window.addEventListener('hashchange',()=>{ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
