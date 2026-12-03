@@ -200,7 +200,7 @@ td.num,th.num{text-align:right}
 .qty input{width:80px;text-align:center}
 .scrtbl .c-act .row{gap:6px}
 .acchead{display:none}
-@media(max-width:700px){
+@media(max-width:860px){
 .acchead{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:34px}.accttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chev{color:var(--muted);transition:transform .15s}.acccard.open .chev{transform:rotate(180deg)}
 .accbody{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.acccard.open .accbody{display:block}
@@ -302,11 +302,12 @@ a.stat:hover{border-color:var(--primary)}
 .accbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 12px;background:var(--soft);margin-top:10px}
 .accbar .accsum{font-size:.82em}
 .accbar .accbar-act,.accbar .accfold{flex-wrap:nowrap;gap:6px}
+.accbar .accfold{display:none}
 .accchips{margin-top:10px}
 .accchips button{font-size:.88em}
 .chips button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 /* ===== หลังบ้านบนมือถือ: ไม่ให้เลื่อนข้าง + แถวรายการแบบกะทัดรัด (ขนาดตัวอักษร/ปุ่มทั่วไปคงเดิม) ===== */
-@media(max-width:700px){
+@media(max-width:860px){
 body.isadm .abody{padding:10px;overflow-x:hidden}
 body.isadm .atop{padding:8px 12px;gap:8px;flex-wrap:nowrap}
 body.isadm .atop h2.atitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;margin:0}
@@ -350,6 +351,7 @@ body.isadm .accbar{padding:6px 8px;gap:4px 8px;margin-top:8px!important}
 body.isadm .accbar>.row{flex-direction:row;align-items:center;gap:6px}
 body.isadm .accbar .accsum{flex:1 1 100%;font-size:.76em!important;line-height:1.4}
 body.isadm .accbar .accbar-act{flex:1 1 auto}
+body.isadm .accbar .accfold{display:flex}
 body.isadm .accbar .accbar-act .btn.primary{flex:0 0 auto}
 body.isadm .accbar .muted{font-size:.8em}
 body.isadm .accbar .btn{padding:.2em .6em;font-size:.8em}
