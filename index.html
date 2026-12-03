@@ -177,7 +177,9 @@ td.num,th.num{text-align:right}
 .pdetail{display:grid;grid-template-columns:1fr 1fr;gap:28px}
 @media(max-width:760px){.pdetail{grid-template-columns:1fr}}
 .pdetail .big{border-radius:var(--radius);overflow:hidden;aspect-ratio:1/1;background:var(--soft);border:1px solid var(--line)}
-.pdetail .big img{width:100%;height:100%;object-fit:cover}
+.pdetail .big img{width:100%;height:100%;object-fit:contain;background:#fff}
+.pdetail .big{width:100%;max-width:440px}
+@media(max-width:760px){.pdetail{gap:16px}.pdetail .big{aspect-ratio:16/10;max-height:210px;max-width:none}.zoom{padding:4px 8px;font-size:.75em}}
 .bigprice{font-size:1.9em;color:var(--primary);font-weight:var(--hw)}
 .foot{border-top:1px solid var(--line);padding:22px 0;text-align:center;color:var(--muted);background:var(--surface)}
 .foot a{color:inherit;text-decoration:none;cursor:inherit}
