@@ -259,6 +259,7 @@ a.stat:hover{border-color:var(--primary)}
 #snowfx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:90}
 #ytfx{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
 .fxbtn{position:fixed;left:14px;bottom:14px;z-index:55;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding:0}
+.fxbtn svg{display:block}.fxbtn.mute{color:var(--muted)}
 .fxbtn.on{background:var(--primary);color:var(--on-primary);border-color:transparent}
 @media print{#snowfx,.fxbtn,#ytfx{display:none}}
 </style>
@@ -1171,7 +1172,7 @@ const musicFx={p:null,ready:false,url:'',vol:40,playing:false,want:false,off:fal
  ui(){let b=document.getElementById('musicbtn');
   if(!(this.url&&this.parse(this.url))){if(b)b.remove();return}
   if(!b){b=document.createElement('button');b.id='musicbtn';b.type='button';b.className='fxbtn';b.addEventListener('click',()=>this.toggle());document.body.appendChild(b)}
-  b.classList.toggle('on',this.playing);b.textContent=this.playing?'🔊':'🔇';b.title=this.playing?'ปิดเพลง':'เปิดเพลง';b.setAttribute('aria-label',b.title)},
+  b.classList.toggle('on',this.playing);b.innerHTML=this.playing?'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>':'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path d="M3 3l18 18"/></svg>';b.classList.toggle('mute',!this.playing);b.title=this.playing?'ปิดเพลง':'เปิดเพลง';b.setAttribute('aria-label',b.title)},
  set(url,vol){url=String(url||'').trim();this.setVol(vol==null?40:vol);if(url===this.url)return;
   this.url=url;this.teardown();
   if(!url||!this.parse(url)){this.ui();return}
