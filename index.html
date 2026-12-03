@@ -378,6 +378,24 @@ body.isadm .accchips button{padding:.2em .65em;font-size:.82em}
 .cat2 .row{margin-top:8px}
 .cgrid2{gap:10px}
 }
+/* ===== หน้าร้านบนมือถือ: ตารางในหน้าบัญชีของฉัน/คำสั่งซื้อ/เติมเงิน เรียงเป็นแถวกะทัดรัด ไม่ต้องเลื่อนข้าง ===== */
+@media(max-width:860px){
+#app.st .tw{overflow-x:visible}
+#app.st table.rt,#app.st table.rt tbody{display:block;width:100%}
+#app.st table.rt thead{display:none}
+#app.st table.rt tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--surface);font-size:.88em;line-height:1.4}
+#app.st table.rt td{display:block;padding:0;border:0;min-width:0;text-align:left!important;word-break:break-word}
+#app.st table.rt td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:.9em}
+#app.st table.rt td:first-child:not([data-l=""]){flex:1 1 100%;font-weight:600}
+#app.st table.rt td:first-child:not([data-l=""])::before{display:none}
+#app.st table.rt td:empty{display:none}
+#app.st table.rt td:last-child:not(:first-child):has(.btn){flex:1 1 100%;text-align:right!important}
+#app.st table.rt .btn{padding:.25em .7em;font-size:.88em}
+}
+@media(max-width:860px){
+.anav{flex-direction:row!important;flex-wrap:wrap!important;overflow:visible!important;gap:6px}
+.anav a{white-space:normal;flex:1 1 auto;justify-content:center;padding:.4em .75em;font-size:.88em;border-radius:99px}
+}
 </style>
 </head>
 <body>
@@ -1318,7 +1336,7 @@ const musicFx={p:null,ready:false,url:'',vol:40,playing:false,want:false,off:fal
 function applyFx(s){s=s||{};snowFx.set(!!s.snow,s.snowLevel);musicFx.set(s.musicUrl,s.musicVol)}
 
 /* ---------- ติดป้ายหัวคอลัมน์ให้ตารางหลังบ้าน (ใช้แสดงแบบการ์ดบนมือถือ) ---------- */
-function labelTables(){document.querySelectorAll('body.isadm table:not(.scrtbl)').forEach(t=>{
+function labelTables(){document.querySelectorAll('body.isadm table:not(.scrtbl),#app.st table').forEach(t=>{
  const ths=[...t.querySelectorAll('thead th')];
  if(ths.length){const h=ths.map(x=>x.textContent.trim());t.classList.add('rt');
   t.querySelectorAll('tbody tr').forEach(tr=>{[...tr.children].forEach((td,i)=>{if(td.tagName==='TD'&&!td.hasAttribute('colspan')&&h[i]!==undefined)td.setAttribute('data-l',h[i])})})}
