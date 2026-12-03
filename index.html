@@ -458,7 +458,7 @@ function confirmBox(msg,okText,danger){return new Promise(res=>{const d=document
  d.innerHTML=`<div class="modal sm"><p>${esc(msg)}</p><div class="row end" style="margin-top:14px"><button class="btn" data-c="0">ยกเลิก</button><button class="btn ${danger?'danger':'primary'}" data-c="1">${esc(okText||'ยืนยัน')}</button></div></div>`;
  d.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){d.remove();res(b.dataset.c==='1')}else if(e.target===d){d.remove();res(false)}});document.body.appendChild(d)})}
 function sw(change,id,checked,extra){return `<label class="sw"><input type="checkbox" data-change="${change}" data-id="${esc(id)}" ${extra||''} ${checked?'checked':''}><span></span></label>`}
-function nav(path){const t='#/'+path;if(location.hash===t)render();else location.hash=t;window.scrollTo(0,0)}
+function nav(path){const t='#/'+path;if(location.hash===t){render();ui.shopIntent=false}else location.hash=t;window.scrollTo(0,0)}
 const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0].split('/').filter(Boolean);
 const catOf=id=>db.categories.find(c=>c.id===id);
 const prodOf=id=>db.products.find(p=>p.id===id);
@@ -561,12 +561,7 @@ function shopListHtml(){const l=shopFiltered();if(!l.length)return empty('ไม
  const a=l.filter(p=>p.type==='stock'),b=l.filter(p=>p.type==='preorder');
  return (a.length?`<div class="sec" style="margin-top:0"><h2>สินค้าพร้อมส่ง <small class="muted">(${a.length})</small></h2><div class="pgrid">${a.map(pcard).join('')}</div></div>`:'')+(b.length?`<div class="sec"><h2>สินค้าพรีออเดอร์ <small class="muted">(${b.length})</small></h2><div class="pgrid">${b.map(pcard).join('')}</div></div>`:'')}
 function vProducts(){const f=ui.shop;
- return `<section class="container page"><h1>สินค้าทั้งหมด</h1><div class="card toolbar">
- <input data-bind="shop.q" data-list="shopList" placeholder="ค้นหาชื่อสินค้า..." value="${esc(f.q)}">
- <select data-bind="shop.cat" data-list="shopList"><option value="">ทุกหมวดหมู่</option>${db.categories.filter(c=>c.active).sort(byOrder).map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
- <select data-bind="shop.type" data-list="shopList"><option value="">ทุกประเภท</option><option value="stock" ${f.type==='stock'?'selected':''}>พร้อมส่ง</option><option value="preorder" ${f.type==='preorder'?'selected':''}>พรีออเดอร์</option></select>
- <select data-bind="shop.sort" data-list="shopList">${[['rec','เรียงตามแนะนำ'],['sold','ขายดี'],['asc','ราคาต่ำ → สูง'],['desc','ราคาสูง → ต่ำ'],['name','ชื่อ ก-ฮ']].map(o=>`<option value="${o[0]}" ${f.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
- </div><div id="shopList">${shopListHtml()}</div></section>`}
+ return `<section class="container page"><h1>สินค้าทั้งหมด</h1><div id="shopList">${shopListHtml()}</div></section>`}
 function vProduct(id){const p=prodOf(id);if(!p||!p.active||!catActive(p.categoryId))return `<section class="container page">${empty('ไม่พบสินค้า หรือสินค้านี้ปิดการจำหน่ายแล้ว')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/products">กลับไปหน้ารายการสินค้า</a></div></section>`;
  const hasO=p.options&&p.options.length,sel=hasO?(optOf(p,ui.opt&&ui.opt[p.id])||p.options.find(o=>p.type==='preorder'||avail(o)>0)||p.options[0]):null;
  const pr=priceFor(p,me,sel),c=catOf(p.categoryId),stockN=hasO?avail(sel):p.stock;const out=p.type==='stock'&&stockN<=0;
@@ -797,7 +792,7 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  else{ui.draft=null;html=storeLayout(r)}
  $('#app').innerHTML=html;
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000)}
-window.addEventListener('hashchange',()=>{ui.nav=false;ui.side=false;ui.search=false;closeModal();render()});
+window.addEventListener('hashchange',()=>{ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 
@@ -818,7 +813,7 @@ const acts={
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
  zoomImg(el){const p=prodOf(el.dataset.id);if(p)openModal(`<div class="row between" style="margin-bottom:10px"><b>${esc(p.name)}</b><button class="btn sm ghost" data-act="closeModal">✕</button></div><img src="${imgOf(p)}" alt="" style="width:100%;border-radius:12px">`,true)},
- goType(el,e){e.preventDefault();ui.shop.type=el.dataset.type;ui.shop.cat='';ui.shop.q='';nav('products')},
+ goType(el,e){e.preventDefault();ui.shop.type=el.dataset.type;ui.shop.cat='';ui.shop.q='';ui.shopIntent=true;nav('products')},
  setAmount(el){const f=$('form[data-form=topup]');if(f)f.amount.value=el.dataset.v},
  ordTab(el){ui.ordTab=el.dataset.v;render()},
  copyReceipt(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(!o)return;const txt=(o.items||[]).join('\n\n');
@@ -998,7 +993,7 @@ async function testApi(){const f=$('#apiform');if(!f)return;const url=f.url.valu
 const forms={
  stockEdit(f){const id=f.dataset.id,iid=f.dataset.i,l=parseItems(f.text.value);if(!l.length)return toast('กรุณากรอกข้อมูลสินค้า','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);const k=ar.findIndex(x=>x.id===iid);if(k<0||ar[k].sold)throw new Error('แก้ไขชิ้นที่ขายแล้วไม่ได้');ar[k].text=l[0];ar.splice(k+1,0,...l.slice(1).map(t=>({id:uid(),text:t,sold:false,orderId:''})));syncStock(p)}))toast(l.length>1?'บันทึกแล้ว และแยกเพิ่มอีก '+(l.length-1)+' ชิ้น':'แก้ไขรายการสต๊อกแล้ว','ok');render();openStock(id,'',f.dataset.o)},
  stockAdd(f){const id=f.dataset.id,l=parseItems(f.text.value);if(!l.length)return toast('กรุณากรอกข้อมูลสินค้า','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);l.forEach(t=>ar.push({id:uid(),text:t,sold:false,orderId:''}));syncStock(p)}))toast('เพิ่มสต๊อก '+l.length+' ชิ้นแล้ว','ok');render();openStock(id,'',f.dataset.o)},
- hsearch(f){ui.shop.q=f.q.value.trim();ui.shop.cat='';ui.shop.type='';f.reset();ui.search=false;f.hidden=true;nav('products')},
+ hsearch(f){ui.shop.q=f.q.value.trim();ui.shop.cat='';ui.shop.type='';f.reset();ui.search=false;f.hidden=true;ui.shopIntent=true;nav('products')},
  login(f){const idf=f.email.value.trim().toLowerCase(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');const u=idf&&db.users.find(x=>((x.email||'').toLowerCase()===idf||(x.phone&&ph(x.phone)===ph(idf)))&&x.pass===pwHash(pw));
   if(!u)return toast('อีเมล/เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง','err');if(u.status!=='active')return toast('บัญชีนี้ถูกระงับการใช้งาน','err');
   try{localStorage.setItem(SES,u.id)}catch(e){}toast('ยินดีต้อนรับ '+u.name,'ok');nav(u.role==='admin'?'admin':'')},
