@@ -491,7 +491,7 @@ const sbAuth={cur:(()=>{try{return JSON.parse(localStorage.getItem(SBA)||'null')
  async verify(){await this.fresh();const t=this.tok();if(!t)return;try{const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SB_KEY,Authorization:'Bearer '+t}});if(r.status===401||r.status===403){this.save(null);render()}}catch(e){}},
  async out(){const t=this.tok();this.save(null);if(t)try{await fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}})}catch(e){}}};
 const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:false,lastBak:-1,
- h(extra){return Object.assign({apikey:SB_KEY,Authorization:'Bearer '+(sbAuth.tok()||SB_KEY),'Content-Type':'application/json'},extra||{})},
+ h(extra){return Object.assign({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},extra||{})},
  url:'/rest/v1/shop_state',
  async pull(){const r=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&select=data,updated_at',{headers:this.h()});
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
