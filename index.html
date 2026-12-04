@@ -437,7 +437,9 @@ const LS='myshop_demo_db_v1',SES='myshop_demo_session_v1';
 /* ---------- Supabase config ---------- */
 const SB_URL='https://epowmjuksxlduzpvniyf.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwb3dtanVrc3hsZHV6cHZuaXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNjAyNDcsImV4cCI6MjExMTgzNjI0N30.5a-4pSBfPcnD9-_d6rhC5G5kZx-A27BcYBUnUAyXE9U'; // anon key (เปิดเผยฝั่งเบราว์เซอร์ได้ แต่ต้องตั้ง RLS)
-const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4'; // id ของแถวที่เก็บข้อมูลร้านนี้
+const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
+/* UID ของบัญชีเจ้าของร้านใน Supabase Auth (Authentication > Users) — มีสิทธิ์แอดมินเฉพาะ UID ในรายการนี้ */
+const ADMIN_UIDS=['8b90d9dd-a9a7-478b-bdb2-f45610d277c4']; // id ของแถวที่เก็บข้อมูลร้านนี้
 const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',contactLine:'',contactFb:'',contactIg:'',snow:false,snowLevel:'mid',musicUrl:'',musicVol:40};
 const FONTS=['Prompt','Kanit','Sarabun','Noto Sans Thai','Mitr','Athiti','Itim','ระบบ (System)'];
 const FONT_W={Itim:'400'}; /* ฟอนต์ที่มีน้ำหนักเดียว ต้องขอเฉพาะน้ำหนักที่มี ไม่งั้น Google Fonts ตอบ error */
@@ -472,15 +474,24 @@ function purgeDemo(d){ /* ล้างประวัติตัวอย่า
  d.orders=[];d.topups=[];d.tx=[];d.notifs=[];d.counters={order:0,topup:0};
  (d.users||[]).forEach(u=>{u.balance=0});
  (d.products||[]).forEach(p=>{if(Array.isArray(p.items)){p.items.forEach(i=>{i.sold=false;i.orderId=''});if(p.type==='stock')p.stock=p.items.length}})}
-function migrate(d){purgeDemo(d);delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];
+function migrate(d){purgeDemo(d);if(Array.isArray(d.users)){d.users=d.users.filter(u=>!(u.email==='admin@shop.com'&&u.pass===pwHash('admin123')));d.users.forEach(u=>{if(u.role==='admin'&&!(u.sbAuth&&ADMIN_UIDS.includes(u.authId)))u.role='member'})}delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];
  if(!Array.isArray(d.levels)||!d.levels.length)d.levels=DEF_LEVELS.slice();(d.users||[]).forEach(u=>{if(u.level&&!d.levels.includes(u.level))d.levels.push(u.level)});
  if(!d.tplSeeded){d.tplSeeded=true;if(!d.templates.length)d.templates=[{id:uid(),name:'Netflix / บัญชีจอ',body:'{บริการ}\nMAIL : {อีเมล}\nPASS : {รหัสผ่าน}\nSCREEN : {จอ}\nPIN : {PIN}\nEXP : {วันหมดอายุ}'},{id:uid(),name:'แบบทั่วไป (ไทย)',body:'{บริการ}\nอีเมล: {อีเมล}\nรหัสผ่าน: {รหัสผ่าน}\nโปรไฟล์/จอ: {จอ} (PIN {PIN})\nหมดอายุ: {วันหมดอายุ}'}]}
  if(!d.shortcutsSeeded){d.shortcutsSeeded=true;if(!d.shortcuts.length)d.shortcuts=[['สินค้าทั้งหมด','#/products'],['เติมเงิน','#/topup'],['หมวดหมู่สินค้า','#/categories'],['คำสั่งซื้อของฉัน','#/orders']].map((x,i)=>({id:uid(),title:x[0],url:x[1],image:'',active:true,order:i}));d.settings=d.settings||{};if(!d.settings.announce)d.settings.announce='ยินดีต้อนรับ — เว็บไซต์พร้อมให้บริการ กดสั่งซื้อได้ตลอด 24 ชม.'}(d.orders||[]).forEach(o=>{if(o.type==='stock'&&o.status!=='done'&&o.status!=='cancelled'){o.status='done';(o.history=o.history||[]).push({status:'done',at:new Date().toISOString()})}});(d.products||[]).forEach(p=>{if(!Array.isArray(p.options))p.options=[];if(!Array.isArray(p.items)){p.items=[];if(p.type==='stock')for(let i=1;i<=(+p.stock||0);i++)p.items.push({id:uid(),text:p.name+' #'+String(i).padStart(3,'0'),sold:false,orderId:''})}});return d}
 function load(){try{const raw=localStorage.getItem(LS);if(raw){const d=JSON.parse(raw);if(d&&d.v===1)return migrate(d)}}catch(e){}
  const d=migrate(seed());try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}return d}
 /* ---------- Supabase sync (REST, ไม่ต้องใช้ไลบรารี) ---------- */
+const SBA='myshop_sb_auth_v1';
+const sbAuth={cur:(()=>{try{return JSON.parse(localStorage.getItem(SBA)||'null')}catch(e){return null}})(),
+ save(c){this.cur=c;try{c?localStorage.setItem(SBA,JSON.stringify(c)):localStorage.removeItem(SBA)}catch(e){}},
+ tok(){const c=this.cur;return c&&c.access_token&&c.expires_at>Date.now()/1000+10?c.access_token:null},
+ pack(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),uid:j.user&&j.user.id,email:j.user&&j.user.email}},
+ async signIn(email,pw){try{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});if(!r.ok)return null;const c=this.pack(await r.json());if(!c.uid)return null;this.save(c);return c}catch(e){return null}},
+ async fresh(){const c=this.cur;if(!c||this.tok())return;try{const r=await fetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:c.refresh_token})});if(r.ok)this.save(this.pack(await r.json()));else if(r.status>=400&&r.status<500){this.save(null);render()}}catch(e){}},
+ async verify(){await this.fresh();const t=this.tok();if(!t)return;try{const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SB_KEY,Authorization:'Bearer '+t}});if(r.status===401||r.status===403){this.save(null);render()}}catch(e){}},
+ async out(){const t=this.tok();this.save(null);if(t)try{await fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}})}catch(e){}}};
 const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:false,lastBak:-1,
- h(extra){return Object.assign({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},extra||{})},
+ h(extra){return Object.assign({apikey:SB_KEY,Authorization:'Bearer '+(sbAuth.tok()||SB_KEY),'Content-Type':'application/json'},extra||{})},
  url:'/rest/v1/shop_state',
  async pull(){const r=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&select=data,updated_at',{headers:this.h()});
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
@@ -494,7 +505,7 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
    const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id,data,updated_at:new Date().toISOString()})});
    if(r.ok)this.lastBak=b}catch(e){}},
  async push(){if(this.loaded!==true)return;if(this.pushing){this.dirty=true;return}this.pushing=true;this.dirty=false;
-  try{/* กันบันทึกข้อมูลเริ่มต้นทับข้อมูลจริง: ถ้าเซิร์ฟเวอร์ถูกแก้จากที่อื่น และเครื่องนี้เป็นชื่อร้านเริ่มต้น แต่เซิร์ฟเวอร์เป็นชื่ออื่น ให้หยุด */
+  try{await sbAuth.fresh();/* กันบันทึกข้อมูลเริ่มต้นทับข้อมูลจริง: ถ้าเซิร์ฟเวอร์ถูกแก้จากที่อื่น และเครื่องนี้เป็นชื่อร้านเริ่มต้น แต่เซิร์ฟเวอร์เป็นชื่ออื่น ให้หยุด */
    const c=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&select=updated_at,store:data->settings->>storeName',{headers:this.h()});
    if(!c.ok)throw new Error('Supabase '+c.status+' '+(await c.text().catch(()=>'')).slice(0,120));
    const cur=(await c.json())[0];
@@ -509,8 +520,8 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
   finally{this.pushing=false;if(this.dirty)this.sched()}},
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
  async boot(){if(this.booting)return;this.booting=true;
-  try{const row=await this.pull();
-   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');render();this.bak(row.data);if(need)await this.push()}
+  try{await sbAuth.fresh();const row=await this.pull();
+   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');render();sbAuth.verify();this.bak(row.data);if(need)await this.push()}
    else if(!row){this.ok=true;
     if(await confirmBox('ยังไม่พบข้อมูลร้านบน Supabase ต้องการสร้างข้อมูลใหม่จากเครื่องนี้ใช่ไหม? (ถ้าเคยมีข้อมูลอยู่แล้ว ให้กดยกเลิกแล้วตรวจที่ Supabase ก่อน)','สร้างข้อมูลใหม่')){this.loaded=true;sbBanner('');await this.push()}
     else{this.loaded=false;sbBanner('ยังไม่มีข้อมูลร้านบน Supabase ระบบจึงไม่บันทึกข้อมูลใดๆ')}}
@@ -664,7 +675,7 @@ const isAdmin=()=>!!me&&me.role==='admin';
 const catActive=id=>{const c=catOf(id);return !id||(c&&c.active)};
 const visibleProducts=()=>db.products.filter(p=>p.active&&catActive(p.categoryId)).sort(byOrder);
 function soldMap(){const m={};db.orders.filter(o=>o.status!=='cancelled').forEach(o=>{m[o.productId]=(m[o.productId]||0)+o.qty});return m}
-function curUser(){let id=null;try{id=localStorage.getItem(SES)}catch(e){}const u=id&&db.users.find(x=>x.id===id&&x.status==='active');if(id&&!u){try{localStorage.removeItem(SES)}catch(e){}}return u||null}
+function curUser(){let id=null;try{id=localStorage.getItem(SES)}catch(e){}const u=id&&db.users.find(x=>x.id===id&&x.status==='active');if(id&&!u){try{localStorage.removeItem(SES)}catch(e){}}if(u&&u.role==='admin'&&!(u.sbAuth&&u.authId&&ADMIN_UIDS.includes(u.authId)&&sbAuth.cur&&sbAuth.cur.uid===u.authId))return null;return u||null}
 function myNotifs(){if(!me)return[];const to=me.role==='admin'?['admin',me.id]:[me.id];return db.notifs.filter(n=>to.includes(n.to)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}
 
 /* ---------- Image picker + compression ---------- */
@@ -927,7 +938,7 @@ function memRows(){const f=ui.a,q=f.memQ.trim().toLowerCase();
 function aMembers(){const f=ui.a;return `<div class="card"><div class="toolbar"><input data-bind="a.memQ" data-list="memList" placeholder="ค้นหา ชื่อ/อีเมล/เบอร์โทร..." value="${esc(f.memQ)}"><select data-bind="a.memRole" data-list="memList"><option value="">ทุกประเภทบัญชี</option>${Object.keys(ROLES).map(r=>`<option value="${r}" ${f.memRole===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select><select data-bind="a.memStatus" data-list="memList"><option value="">ทุกสถานะ</option><option value="active" ${f.memStatus==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${f.memStatus==='suspended'?'selected':''}>ระงับ</option></select><button class="btn" data-act="lvManage">จัดการระดับสมาชิก</button><button class="btn primary" data-act="memNew">เพิ่มสมาชิก</button></div><div id="memList">${memRows()}</div></div>`}
 function openMemberForm(id){const u=id?userOf(id):null;const d=u||{name:'',email:'',phone:'',role:'member',level:levels()[0],status:'active'};
  openModal(`<h3>${u?'แก้ไขสมาชิก':'เพิ่มสมาชิกใหม่'}</h3><form data-form="member" data-id="${u?u.id:''}" class="fgrid"><label class="full">ชื่อ-นามสกุล *<input name="name" required maxlength="80" value="${esc(d.name)}"></label><label>อีเมล (ไม่บังคับ)<input name="email" type="email" value="${esc(d.email)}"></label><label>เบอร์โทรศัพท์ (ไม่บังคับ)<input name="phone" maxlength="20" value="${esc(d.phone)}"></label>
- <label>ประเภทบัญชี<select name="role">${Object.keys(ROLES).map(r=>`<option value="${r}" ${d.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select></label><label>ระดับสมาชิก<select name="level">${(levels().includes(d.level)?levels():[...levels(),d.level]).map(l=>`<option ${d.level===l?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+ <label>ประเภทบัญชี<select name="role">${Object.keys(ROLES).filter(r=>r!=='admin'||d.role==='admin').map(r=>`<option value="${r}" ${d.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select></label><label>ระดับสมาชิก<select name="level">${(levels().includes(d.level)?levels():[...levels(),d.level]).map(l=>`<option ${d.level===l?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
  <label>สถานะบัญชี<select name="status"><option value="active" ${d.status==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${d.status==='suspended'?'selected':''}>ระงับ</option></select></label><label>${u?'รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)':'รหัสผ่าน (6 ตัวอักษรขึ้นไป) *'}<input name="password" type="password" minlength="6" ${u?'':'required'} autocomplete="new-password"></label>${u?`<label class="full">ยอดเงินคงเหลือ (฿) — แก้ไขได้ ระบบจะบันทึกส่วนต่างเป็นรายการ "ปรับยอดโดยแอดมิน"<input name="balance" type="number" step="0.01" min="0" required value="${u.balance}"></label>`:''}
  <div class="row end full"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
 function openLevelManager(){const ls=levels();
@@ -1051,7 +1062,7 @@ const acts={
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
  toggleNav(){ui.nav=!ui.nav;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
- logout(){try{localStorage.removeItem(SES)}catch(e){}toast('ออกจากระบบแล้ว');nav('')},
+ logout(){try{localStorage.removeItem(SES)}catch(e){}sbAuth.out();toast('ออกจากระบบแล้ว');nav('')},
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
  zoomImg(el){const p=prodOf(el.dataset.id);if(p)openModal(`<div class="row between" style="margin-bottom:10px"><b>${esc(p.name)}</b><button class="btn sm ghost" data-act="closeModal">✕</button></div><img src="${imgOf(p)}" alt="" style="width:100%;border-radius:12px">`,true)},
@@ -1244,16 +1255,25 @@ const forms={
  stockEdit(f){const id=f.dataset.id,iid=f.dataset.i,l=parseItems(f.text.value);if(!l.length)return toast('กรุณากรอกข้อมูลสินค้า','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);const k=ar.findIndex(x=>x.id===iid);if(k<0||ar[k].sold)throw new Error('แก้ไขชิ้นที่ขายแล้วไม่ได้');ar[k].text=l[0];ar.splice(k+1,0,...l.slice(1).map(t=>({id:uid(),text:t,sold:false,orderId:''})));syncStock(p)}))toast(l.length>1?'บันทึกแล้ว และแยกเพิ่มอีก '+(l.length-1)+' ชิ้น':'แก้ไขรายการสต๊อกแล้ว','ok');render();openStock(id,'',f.dataset.o)},
  stockAdd(f){const id=f.dataset.id,l=parseItems(f.text.value);if(!l.length)return toast('กรุณากรอกข้อมูลสินค้า','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);l.forEach(t=>ar.push({id:uid(),text:t,sold:false,orderId:''}));syncStock(p)}))toast('เพิ่มสต๊อก '+l.length+' ชิ้นแล้ว','ok');render();openStock(id,'',f.dataset.o)},
  hsearch(f){ui.shop.q=f.q.value.trim();ui.shop.cat='';ui.shop.type='';f.reset();ui.search=false;f.hidden=true;ui.shopIntent=true;nav('products')},
- login(f){const idf=f.email.value.trim().toLowerCase(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');const u=idf&&db.users.find(x=>((x.email||'').toLowerCase()===idf||(x.phone&&ph(x.phone)===ph(idf)))&&x.pass===pwHash(pw));
-  if(!u)return toast('อีเมล/เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง','err');if(u.status!=='active')return toast('บัญชีนี้ถูกระงับการใช้งาน','err');
-  try{localStorage.setItem(SES,u.id)}catch(e){}toast('ยินดีต้อนรับ '+u.name,'ok');nav(u.role==='admin'?'admin':'')},
+ async login(f){const idf=f.email.value.trim().toLowerCase(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');
+  const u=idf&&db.users.find(x=>x.role!=='admin'&&((x.email||'').toLowerCase()===idf||(x.phone&&ph(x.phone)===ph(idf)))&&x.pass===pwHash(pw));
+  if(u){if(u.status!=='active')return toast('บัญชีนี้ถูกระงับการใช้งาน','err');try{localStorage.setItem(SES,u.id)}catch(e){}toast('เข้าสู่ระบบแล้ว '+u.name,'ok');return nav('')}
+  if(idf.includes('@')){
+   if(sb.loaded!==true)return toast('ยังเชื่อมต่อ Supabase ไม่ได้ จึงเข้าสู่ระบบเจ้าของร้านไม่ได้ กรุณารอสักครู่หรือกด "ลองใหม่"','err');
+   const c=await sbAuth.signIn(idf,pw);
+   if(c&&!ADMIN_UIDS.includes(c.uid)){await sbAuth.out();return toast('บัญชีนี้ไม่ได้รับสิทธิ์เจ้าของร้าน (UID: '+c.uid+')','err')}
+   if(c){let rec=db.users.find(x=>x.authId===c.uid);
+    if(!rec){rec={id:uid(),name:'เจ้าของร้าน',email:c.email||idf,phone:'',pass:'',role:'admin',level:'VIP',status:'active',balance:0,createdAt:new Date().toISOString(),authId:c.uid,sbAuth:true};if(!commit(()=>{db.users.push(rec)})){sbAuth.save(null);return}}
+    else if(rec.role!=='admin'||!rec.sbAuth||rec.status!=='active'){if(!commit(()=>{rec.role='admin';rec.sbAuth=true;rec.status='active'})){sbAuth.save(null);return}}
+    try{localStorage.setItem(SES,rec.id)}catch(e){}toast('เข้าสู่ระบบแล้ว '+rec.name,'ok');return nav('admin')}}
+  toast('อีเมล/เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง','err')},
  register(f){const name=f.name.value.trim(),email=f.email.value.trim().toLowerCase(),pw=f.password.value;
   if(pw!==f.password2.value)return toast('รหัสผ่านและการยืนยันไม่ตรงกัน','err');if(pw.length<6)return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร','err');
   if(db.users.some(u=>u.email.toLowerCase()===email))return toast('อีเมลนี้ถูกใช้สมัครแล้ว','err');
   const nu={id:uid(),name,email,phone:f.phone.value.trim(),pass:pwHash(pw),role:'member',level:levels()[0],status:'active',balance:0,createdAt:new Date().toISOString()};
   if(commit(()=>{db.users.push(nu)})){try{localStorage.setItem(SES,nu.id)}catch(e){}toast('สมัครสมาชิกสำเร็จ','ok');nav('account')}},
  profile(f){if(commit(()=>{const u=userOf(me.id);u.name=f.name.value.trim()||u.name;u.phone=f.phone.value.trim()})){toast('บันทึกข้อมูลแล้ว','ok');render()}},
- password(f){const u=userOf(me.id);if(u.pass!==pwHash(f.cur.value))return toast('รหัสผ่านปัจจุบันไม่ถูกต้อง','err');if(f.pw.value!==f.pw2.value)return toast('รหัสผ่านใหม่ไม่ตรงกัน','err');
+ password(f){const u=userOf(me.id);if(u.sbAuth)return toast('บัญชีเจ้าของร้านเปลี่ยนรหัสผ่านที่ Supabase > Authentication > Users','err');if(u.pass!==pwHash(f.cur.value))return toast('รหัสผ่านปัจจุบันไม่ถูกต้อง','err');if(f.pw.value!==f.pw2.value)return toast('รหัสผ่านใหม่ไม่ตรงกัน','err');
   if(commit(()=>{userOf(me.id).pass=pwHash(f.pw.value)})){toast('เปลี่ยนรหัสผ่านแล้ว','ok');f.reset()}},
  async topup(f){const btn=$('button.primary',f);if(btn.disabled)return;const amount=0,bank=db.banks.find(b=>b.id===(f.bankId&&f.bankId.value)&&b.active);const slip=imgState.slip;
   if(!bank)return toast('กรุณาเลือกบัญชีที่โอนเงิน','err');if(!slip)return toast('กรุณาแนบรูปสลิปการโอนเงิน','err');
@@ -1294,6 +1314,7 @@ const forms={
  member(f){const id=f.dataset.id,email=f.email.value.trim().toLowerCase(),phone=f.phone.value.trim(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');
   if(email&&db.users.some(u=>u.id!==id&&(u.email||'').toLowerCase()===email))return toast('อีเมลนี้ถูกใช้แล้ว','err');if(phone&&db.users.some(u=>u.id!==id&&ph(u.phone)===ph(phone)))return toast('เบอร์โทรนี้ถูกใช้แล้ว','err');if(pw&&pw.length<6)return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร','err');
   const data={name:f.name.value.trim(),email,phone,role:f.role.value,level:f.level.value,status:f.status.value};
+  if(data.role==='admin'){const t=id&&userOf(id);if(!(t&&t.sbAuth))return toast('สิทธิ์เจ้าของร้านตั้งผ่านบัญชี Supabase เท่านั้น','err')}
   if(commit(()=>{if(id){const u=userOf(id);const admins=db.users.filter(x=>x.role==='admin'&&x.status==='active'&&x.id!==id);
     if(u.role==='admin'&&(data.role!=='admin'||data.status!=='active')&&!admins.length)throw new Error('ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อย 1 บัญชี');
     if(id===me.id&&(data.role!=='admin'||data.status!=='active'))throw new Error('ไม่สามารถลดสิทธิ์หรือระงับบัญชีของตัวเองได้');
