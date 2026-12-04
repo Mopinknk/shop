@@ -1079,6 +1079,9 @@ document.addEventListener('input',e=>{const el=e.target;if(el.closest&&el.closes
 /* ---------- Action handlers ---------- */
 const A=fn=>{fn.admin=true;return fn};
 const acts={
+  pushOn:async el=>{try{await pushFx.on(el.dataset.who);toast('เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว','ok');render()}catch(e){toast(e.message||'เปิดไม่สำเร็จ','err')}},
+  pushOff:async el=>{await pushFx.off(el.dataset.who);toast('ปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว','ok');render()},
+  pushTest:el=>{pushFx.q('ทดสอบแจ้งเตือน ถ้าเห็นข้อความนี้แสดงว่าใช้งานได้แล้ว',el.dataset.who);toast('ส่งคำสั่งทดสอบแล้ว รอไม่เกิน 1 นาที','ok')},
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
  toggleNav(){ui.nav=!ui.nav;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
@@ -1363,7 +1366,7 @@ var pushFx={
  flag(w){try{return localStorage.getItem('myshop_push_'+w)==='1'}catch(e){return false}},
  async on(w){if(!this.ok())throw new Error('เบราว์เซอร์นี้ไม่รองรับ หรือยังไม่ได้ใส่ VAPID Key');
   if(await Notification.requestPermission()!=='granted')throw new Error('ยังไม่ได้อนุญาตการแจ้งเตือนในเบราว์เซอร์');
-  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  const reg=await Promise.race([navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready),new Promise((_,j)=>setTimeout(()=>j(new Error('เปิดไฟล์ sw.js ไม่สำเร็จ ลองเปิด https://โดเมนของคุณ/sw.js ดูว่าเห็นโค้ดไหม')),8000))]);let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:this.b64(VAPID_PUB)});
   const j=sub.toJSON(),r=await fetch(SB_URL+'/rest/v1/push_subs?on_conflict=endpoint,who',{method:'POST',headers:this.h({Prefer:'resolution=ignore-duplicates'}),body:JSON.stringify({endpoint:j.endpoint,who:w,p256dh:j.keys.p256dh,auth:j.keys.auth})});
   if(!r.ok)throw new Error('บันทึกอุปกรณ์ไม่สำเร็จ ('+r.status+')');try{localStorage.setItem('myshop_push_'+w,'1')}catch(e){}},
