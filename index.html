@@ -458,7 +458,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
 /* UID ของบัญชีเจ้าของร้านใน Supabase Auth (Authentication > Users) — มีสิทธิ์แอดมินเฉพาะ UID ในรายการนี้ */
 const ADMIN_UIDS=['8b90d9dd-a9a7-478b-bdb2-f45610d277c4']; // id ของแถวที่เก็บข้อมูลร้านนี้
-const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',contactLine:'',contactFb:'',contactIg:'',snow:false,snowLevel:'mid',snowEmoji:'',musicUrl:'',musicVol:40};
+const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',contactLine:'',contactFb:'',contactIg:'',snow:false,snowLevel:'mid',musicUrl:'',musicVol:40};
 const FONTS=['Prompt','Kanit','Sarabun','Noto Sans Thai','Mitr','Athiti','Itim','ระบบ (System)'];
 const FONT_W={Itim:'400'}; /* ฟอนต์ที่มีน้ำหนักเดียว ต้องขอเฉพาะน้ำหนักที่มี ไม่งั้น Google Fonts ตอบ error */
 const BANKS=['กสิกรไทย (KBANK)','ไทยพาณิชย์ (SCB)','กรุงเทพ (BBL)','กรุงไทย (KTB)','กรุงศรีอยุธยา (BAY)','ทหารไทยธนชาต (ttb)','ออมสิน (GSB)','ธ.ก.ส. (BAAC)','พร้อมเพย์ (PromptPay)'];
@@ -1009,7 +1009,7 @@ function aAppearance(){if(!ui.draft)ui.draft={...db.settings};const d=ui.draft;i
  return `<div class="two"><div><div class="card"><h3>โลโก้และชื่อร้าน</h3><label>ชื่อร้าน<input data-draft="storeName" maxlength="40" value="${esc(d.storeName)}"></label><div style="margin-top:10px">${imgField('logo',d.logo,{max:300,q:0.85,bytes:50000,alpha:true,hint:'แนะนำภาพพื้นโปร่งใส (PNG/WebP) ระบบจะบีบอัดให้อัตโนมัติ'})}</div></div>
  <div class="card" style="margin-top:16px"><h3>ข้อความประกาศด้านบนสุด</h3><label>แสดงเป็นแถบสีบนสุดของทุกหน้า (เว้นว่างเพื่อซ่อน)<input data-draft="announce" maxlength="160" placeholder="เช่น เว็บไซต์สำหรับตัวแทนร้าน กดสั่งซื้อได้ 24 ชม." value="${esc(d.announce||'')}"></label></div>
  <div class="card" style="margin-top:16px"><h3>ข้อความท้ายเว็บ</h3><label>ลิงก์ติดต่อที่ซ่อนไว้ในคำว่า "Make By Mopink Store" (เว้นว่างเพื่อไม่ใส่ลิงก์)<input data-draft="footerLink" maxlength="500" placeholder="https://line.me/ti/p/..." value="${esc(d.footerLink||'')}"></label><p class="muted" style="font-size:.85em;margin:8px 0 0">ลูกค้าจะเห็นเป็นข้อความธรรมดา ไม่มีสีหรือขีดเส้นใต้ แต่กดแล้วเปิดลิงก์นี้ในแท็บใหม่ ต้องขึ้นต้นด้วย http:// หรือ https://</p></div>
-  <div class="card" style="margin-top:16px"><h3>เอฟเฟกต์หิมะตก ❄️</h3><div class="row between"><span>แสดงหิมะตกบนทุกหน้าของเว็บ</span><label class="sw"><input type="checkbox" data-draft="snow" ${d.snow?'checked':''}><span></span></label></div><label style="margin-top:10px">ปริมาณหิมะ<select data-draft="snowLevel">${[['low','น้อย'],['mid','ปานกลาง'],['high','มาก']].map(o=>`<option value="${o[0]}" ${(d.snowLevel||'mid')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label><label style="margin-top:10px">อีโมจิที่อยากให้โปรยลงมา (เว้นว่าง = เกล็ดหิมะ)<input data-draft="snowEmoji" maxlength="40" placeholder="เช่น 🌸🍓⭐🎀" value="${esc(d.snowEmoji||'')}"></label><p class="muted" style="font-size:.85em;margin:6px 0 0">ใส่ได้หลายตัวติดกันหรือเว้นวรรค ระบบจะสุ่มโปรยทีละตัวให้ค่ะ</p></div>
+  <div class="card" style="margin-top:16px"><h3>เอฟเฟกต์หิมะตก &amp; คริสต์มาส ❄️</h3><div class="row between"><span>แสดงหิมะตก ไฟประดับ ของตกแต่ง และซานตาครอสบินผ่านบนทุกหน้าของเว็บ</span><label class="sw"><input type="checkbox" data-draft="snow" ${d.snow?'checked':''}><span></span></label></div><label style="margin-top:10px">ปริมาณหิมะ<select data-draft="snowLevel">${[['low','น้อย'],['mid','ปานกลาง'],['high','มาก']].map(o=>`<option value="${o[0]}" ${(d.snowLevel||'mid')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label></div>
   <div class="card" style="margin-top:16px"><h3>เพลงพื้นหลัง 🎵 (YouTube)</h3><label>ลิงก์ YouTube (เว้นว่างเพื่อปิดเพลง)<input data-draft="musicUrl" placeholder="https://www.youtube.com/watch?v=..." value="${esc(d.musicUrl||'')}"></label><label style="margin-top:10px">ระดับเสียง: <b id="mvval">${d.musicVol==null?40:d.musicVol}%</b><input type="range" min="0" max="100" step="5" data-draft="musicVol" value="${d.musicVol==null?40:d.musicVol}"></label><div class="row" style="margin-top:10px"><button class="btn" data-act="musicTest">ทดลองเล่นเพลง</button></div><p class="muted" style="font-size:.85em;margin:10px 0 0">รองรับลิงก์วิดีโอ youtu.be / youtube.com/watch และเพลย์ลิสต์ (มี list=) เพลงจะเล่นวนซ้ำ ลูกค้าจะมีปุ่มเปิด/ปิดเพลงมุมซ้ายล่าง เบราว์เซอร์ไม่อนุญาตให้เพลงดังเองทันที เพลงจะเริ่มเมื่อลูกค้าแตะหรือคลิกหน้าเว็บครั้งแรก (ยกเว้นลูกค้ากดปิดไว้เอง) วิดีโอบางรายการเจ้าของปิดไม่ให้ฝังเล่น ถ้าเล่นไม่ได้ให้ลองลิงก์อื่น</p></div>
   <div class="card" style="margin-top:16px"><h3>สีของเว็บไซต์</h3><div class="colors">${col('primary','สีหลัก')}${col('secondary','สีรอง')}${col('bg','สีพื้นหลัง')}${col('surface','สีการ์ด/องค์ประกอบ')}${col('text','สีตัวอักษร')}</div></div>
  <div class="card" style="margin-top:16px"><h3>ตัวอักษร</h3><div class="fgrid"><label>ฟอนต์<select data-draft="font">${FONTS.map(f=>`<option ${d.font===f?'selected':''}>${f}</option>`).join('')}</select></label><label>น้ำหนักหัวข้อ<select data-draft="headWeight">${[[500,'ปานกลาง'],[600,'กึ่งหนา'],[700,'หนา'],[800,'หนามาก']].map(w=>`<option value="${w[0]}" ${+d.headWeight===w[0]?'selected':''}>${w[1]}</option>`).join('')}</select></label><label class="full">ขนาดตัวอักษรพื้นฐาน: <b id="fsval">${d.fontSize}px</b><input type="range" min="14" max="19" step="1" data-draft="fontSize" value="${d.fontSize}"></label></div><p class="muted" style="font-size:.85em">ฟอนต์โหลดจาก Google Fonts (ต้องออนไลน์) หากโหลดไม่ได้จะใช้ฟอนต์ระบบแทน</p></div>
@@ -1122,7 +1122,7 @@ const acts={
  finTab:A(el=>{ui.a.finTab=el.dataset.v;render()}),
  topupReview:A(el=>openTopupReview(el.dataset.id)),
  musicTest:A(()=>{const d=ui.draft;if(!d)return;if(!d.musicUrl||!musicFx.parse(d.musicUrl))return toast('ลิงก์ YouTube ยังไม่ถูกต้องนะคะ','err');musicFx.test(d.musicUrl,d.musicVol)}),
- saveTheme:A(()=>{const d=ui.draft;if(!d)return;d.musicUrl=(d.musicUrl||'').trim();d.footerLink=(d.footerLink||'').trim();d.snowEmoji=String(d.snowEmoji||'').trim().slice(0,40);if(d.footerLink&&!/^https?:\/\//i.test(d.footerLink))return toast('ลิงก์ท้ายเว็บต้องขึ้นต้นด้วย http:// หรือ https:// นะคะ','err');if(d.musicUrl&&!musicFx.parse(d.musicUrl))return toast('ลิงก์ YouTube ยังไม่ถูกต้องนะคะ ลองคัดลอกจากแถบที่อยู่หรือปุ่มแชร์ของ YouTube ใหม่อีกครั้ง','err');if(commit(()=>{db.settings={...d,storeName:(d.storeName||'').trim()||'MyShop'}})){toast('บันทึกแล้วค่ะ หน้าร้านอัปเดตเรียบร้อย','ok');ui.draft=null;render()}}),
+ saveTheme:A(()=>{const d=ui.draft;if(!d)return;d.musicUrl=(d.musicUrl||'').trim();d.footerLink=(d.footerLink||'').trim();if(d.footerLink&&!/^https?:\/\//i.test(d.footerLink))return toast('ลิงก์ท้ายเว็บต้องขึ้นต้นด้วย http:// หรือ https:// นะคะ','err');if(d.musicUrl&&!musicFx.parse(d.musicUrl))return toast('ลิงก์ YouTube ยังไม่ถูกต้องนะคะ ลองคัดลอกจากแถบที่อยู่หรือปุ่มแชร์ของ YouTube ใหม่อีกครั้ง','err');if(commit(()=>{db.settings={...d,storeName:(d.storeName||'').trim()||'MyShop'}})){toast('บันทึกแล้วค่ะ หน้าร้านอัปเดตเรียบร้อย','ok');ui.draft=null;render()}}),
  accNew:A(()=>openAccountForm()),accEdit:A(el=>openAccountForm(el.dataset.id)),
  accDel:A(async el=>{const a=db.accounts.find(x=>x.id===el.dataset.id);if(!a)return;if(!await confirmBox('ลบบัญชี '+a.email+' และทุกจอ? จอที่อยู่ในสต๊อกจะถูกถอนออกด้วย','ลบ',true))return;if(commit(()=>{a.screens.forEach(x=>{const i=scrInfo(x);if(i.st==='stock'){const p=prodOf(x.productId),ar=itemsOf(p,x.optionId);ar.splice(ar.findIndex(q=>q.id===x.itemId),1);syncStock(p)}});db.accounts=db.accounts.filter(q=>q.id!==a.id)}))toast('ลบบัญชีเรียบร้อยแล้ว','ok');render()}),
  scrNew:A(el=>openScreenForm(el.dataset.id)),scrEdit:A(el=>openScreenForm(el.dataset.a,el.dataset.id)),
@@ -1353,24 +1353,55 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('form[data
  try{await h(f)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด: '+(err.message||err),'err')}});
 
 /* ---------- Effects: หิมะตก + เพลงพื้นหลัง (YouTube) ---------- */
-const snowFx={cv:null,cx:null,run:false,fl:[],w:0,h:0,lvl:'mid',bound:false,emo:[],emoKey:'',
- emoList(t){t=String(t||'');let a=[];try{a=[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(t)].map(x=>x.segment)}catch(e){a=Array.from(t)}return a.filter(x=>/\p{Extended_Pictographic}/u.test(x)).slice(0,12)},
- cnt(){const k={low:14000,mid:8000,high:4500}[this.lvl]||8000;const n=Math.max(30,Math.min(300,Math.round(this.w*this.h/k)));return this.emo.length?Math.min(90,Math.round(n*.6)):n},
- mk(top){return{x:Math.random()*this.w,y:top?-10:Math.random()*this.h,r:1+Math.random()*3,v:.6+Math.random()*1.4,p:Math.random()*6.28,s:.4+Math.random()*.8,e:this.emo.length?this.emo[(Math.random()*this.emo.length)|0]:''}},
+const snowFx={cv:null,cx:null,run:false,fl:[],w:0,h:0,lvl:'mid',bound:false,t:0,sa:null,nextSanta:0,sp:[],
+ cnt(){const k={low:14000,mid:8000,high:4500}[this.lvl]||8000;return Math.max(30,Math.min(300,Math.round(this.w*this.h/k)))},
+ mk(top){const q=Math.random();let k=0;if(q>.97)k=4;else if(q>.93)k=3;else if(q>.88)k=2;else if(q>.78)k=1;
+  const cols=['#e53935','#ffd54f','#43a047','#42a5f5','#ec407a'];
+  return{x:Math.random()*this.w,y:top?-20:Math.random()*this.h,r:k?5+Math.random()*4:1+Math.random()*3,v:k?.7+Math.random()*.8:.6+Math.random()*1.4,p:Math.random()*6.28,s:.4+Math.random()*.8,k,c:cols[(Math.random()*cols.length)|0],a:Math.random()*6.28}},
  size(){if(!this.cv)return;const d=Math.min(window.devicePixelRatio||1,2);this.w=window.innerWidth;this.h=window.innerHeight;this.cv.width=Math.round(this.w*d);this.cv.height=Math.round(this.h*d);this.cx.setTransform(d,0,0,d,0,0);
   const n=this.cnt();while(this.fl.length<n)this.fl.push(this.mk(false));this.fl.length=Math.min(this.fl.length,n)},
- tick(){if(!this.run)return;const c=this.cx;c.clearRect(0,0,this.w,this.h);
-  for(const f of this.fl){f.p+=.012*f.s;f.x+=Math.sin(f.p)*.5*f.s+.15;f.y+=f.v;
-   if(f.y>this.h+10||f.x>this.w+10){Object.assign(f,this.mk(true))}else if(f.x<-10)f.x=this.w+10;
-   if(f.e){c.save();c.translate(f.x,f.y);c.rotate(Math.sin(f.p)*.5);c.font=Math.round(12+f.r*4)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(f.e,0,0);c.restore();continue}
-   c.beginPath();c.arc(f.x,f.y,f.r+1.6,0,6.283);c.fillStyle='rgba(120,150,210,.28)';c.fill();
-   c.beginPath();c.arc(f.x,f.y,f.r,0,6.283);c.fillStyle='rgba(255,255,255,.95)';c.fill()}
+ crystal(c,r){c.strokeStyle='rgba(255,255,255,.95)';c.lineWidth=1.3;c.lineCap='round';c.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*r,y=Math.sin(a)*r;c.moveTo(0,0);c.lineTo(x,y);const bx=Math.cos(a)*r*.6,by=Math.sin(a)*r*.6;for(const d of[-.6,.6]){c.moveTo(bx,by);c.lineTo(bx+Math.cos(a+d)*r*.35,by+Math.sin(a+d)*r*.35)}}c.stroke();c.strokeStyle='rgba(120,150,210,.35)';c.lineWidth=2.6;c.globalCompositeOperation='destination-over';c.stroke();c.globalCompositeOperation='source-over'},
+ star(c,r){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}c.closePath();c.fillStyle='#ffca28';c.shadowColor='rgba(255,193,7,.9)';c.shadowBlur=8;c.fill();c.shadowBlur=0},
+ ball(c,r,col){c.fillStyle='#d4af37';c.fillRect(-r*.25,-r*1.25,r*.5,r*.4);c.beginPath();c.arc(0,0,r,0,6.283);c.fillStyle=col;c.fill();c.beginPath();c.arc(-r*.3,-r*.3,r*.3,0,6.283);c.fillStyle='rgba(255,255,255,.55)';c.fill();c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1;c.beginPath();c.arc(0,0,r*.7,.3,2.2);c.stroke()},
+ cane(c,r){c.lineCap='round';c.lineWidth=r*.55;c.strokeStyle='#fff';c.beginPath();c.moveTo(r*.5,r*1.2);c.lineTo(r*.5,-r*.4);c.arc(0,-r*.4,r*.5,0,Math.PI,true);c.stroke();c.strokeStyle='#e53935';c.setLineDash([r*.35,r*.35]);c.stroke();c.setLineDash([])},
+ lights(c){const n=Math.max(8,Math.round(this.w/46)),cols=['#ff5252','#ffd740','#69f0ae','#40c4ff','#ff80ab'];
+  c.strokeStyle='rgba(20,60,30,.75)';c.lineWidth=1.6;c.beginPath();const sag=y=>y;let pts=[];
+  for(let i=0;i<=n;i++){const x=i*this.w/n,y=3+Math.sin(i*Math.PI)*0+((i%2)?11:0);pts.push([x,y])}
+  c.moveTo(0,0);for(let i=1;i<pts.length;i++){const[px,py]=pts[i-1],[x,y]=pts[i];c.quadraticCurveTo((px+x)/2,Math.max(py,y)+8,x,y)}c.stroke();
+  for(let i=0;i<pts.length;i++){const[x,y]=pts[i],col=cols[i%cols.length],tw=.45+.55*Math.abs(Math.sin(this.t*.04+i*1.3));
+   c.fillStyle='#2e4d36';c.fillRect(x-1.5,y,3,3);c.save();c.globalAlpha=tw;c.shadowColor=col;c.shadowBlur=14;c.fillStyle=col;c.beginPath();c.ellipse(x,y+8,3.6,5.2,0,0,6.283);c.fill();c.restore()}},
+ drawSanta(c){const S=this.sa;S.x+=S.v;const y=S.y+Math.sin(S.x*.012)*14;
+  if(S.x>this.w+260){this.sa=null;this.nextSanta=this.t+60*(25+Math.random()*30);return}
+  if(this.t%2===0)this.sp.push({x:S.x-70,y:y+8+Math.random()*10,l:1});
+  c.save();c.translate(S.x,y);const u=.9;c.scale(u,u);
+  c.fillStyle='#8d5524';c.beginPath();c.ellipse(52,4,13,7,0,0,6.283);c.fill();c.beginPath();c.arc(63,-4,5,0,6.283);c.fill();c.strokeStyle='#5d3a1a';c.lineWidth=2;c.beginPath();c.moveTo(65,-8);c.lineTo(70,-16);c.moveTo(63,-9);c.lineTo(65,-17);c.stroke();c.fillStyle='#e53935';c.beginPath();c.arc(67,-3,2.4,0,6.283);c.fill();
+  c.strokeStyle='#5d3a1a';c.lineWidth=2;c.beginPath();c.moveTo(44,9);c.lineTo(42,17);c.moveTo(58,9);c.lineTo(60,17);c.stroke();
+  c.strokeStyle='#d4af37';c.lineWidth=1.5;c.beginPath();c.moveTo(40,2);c.lineTo(10,6);c.stroke();
+  c.fillStyle='#c62828';c.beginPath();c.moveTo(-26,-6);c.lineTo(14,-6);c.quadraticCurveTo(12,12,-8,12);c.lineTo(-24,12);c.quadraticCurveTo(-30,4,-26,-6);c.fill();
+  c.strokeStyle='#d4af37';c.lineWidth=3;c.beginPath();c.moveTo(-30,18);c.lineTo(10,18);c.quadraticCurveTo(18,18,16,10);c.moveTo(-18,12);c.lineTo(-18,18);c.moveTo(0,12);c.lineTo(0,18);c.stroke();
+  c.fillStyle='#e53935';c.beginPath();c.arc(-6,-12,9,Math.PI,0);c.lineTo(3,-6);c.lineTo(-15,-6);c.fill();c.fillStyle='#ffcc99';c.beginPath();c.arc(-6,-9,5,0,6.283);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.arc(-6,-4,5,0,Math.PI);c.fill();c.fillRect(-15,-8,18,3);c.beginPath();c.arc(-6,-21,3,0,6.283);c.fill();
+  c.fillStyle='#43a047';c.fillRect(-22,-12,10,8);c.fillStyle='#e53935';c.fillRect(-18,-12,2,8);c.fillRect(-22,-9,10,2);
+  c.restore()},
+ tick(){if(!this.run)return;const c=this.cx;c.clearRect(0,0,this.w,this.h);this.t++;
+  for(const f of this.fl){f.p+=.012*f.s;f.x+=Math.sin(f.p)*.5*f.s+.15;f.y+=f.v;f.a+=.02*f.s;
+   if(f.y>this.h+20||f.x>this.w+20){Object.assign(f,this.mk(true))}else if(f.x<-20)f.x=this.w+20;
+   if(!f.k){
+    c.beginPath();c.arc(f.x,f.y,f.r+1.6,0,6.283);c.fillStyle='rgba(120,150,210,.28)';c.fill();
+    c.beginPath();c.arc(f.x,f.y,f.r,0,6.283);c.fillStyle='rgba(255,255,255,.95)';c.fill();continue}
+   c.save();c.translate(f.x,f.y);c.rotate(f.k===1?f.a:Math.sin(f.p)*.5);
+   if(f.k===1)this.crystal(c,f.r+1);else if(f.k===2)this.ball(c,f.r*.8,f.c);else if(f.k===3)this.star(c,f.r);else this.cane(c,f.r*.8);
+   c.restore()}
+  for(let i=this.sp.length-1;i>=0;i--){const q=this.sp[i];q.l-=.02;q.y+=.3;if(q.l<=0){this.sp.splice(i,1);continue}c.globalAlpha=q.l;c.fillStyle='#ffe082';c.beginPath();c.arc(q.x,q.y,1+q.l*1.8,0,6.283);c.fill();c.globalAlpha=1}
+  this.lights(c);
+  if(!this.sa&&this.t>=this.nextSanta)this.sa={x:-120,y:70+Math.random()*Math.max(20,Math.min(160,this.h*.2)),v:1.6+Math.random()*.6};
+  if(this.sa)this.drawSanta(c);
   requestAnimationFrame(()=>this.tick())},
- set(on,lvl,emoji){lvl=lvl||'mid';
+ set(on,lvl){lvl=lvl||'mid';
   try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)on=false}catch(e){}
-  if(!on){this.run=false;if(this.cv){this.cv.remove();this.cv=null;this.cx=null}this.fl=[];return}
-  if(!this.cv){const cv=document.createElement('canvas');cv.id='snowfx';cv.setAttribute('aria-hidden','true');document.body.appendChild(cv);this.cv=cv;this.cx=cv.getContext('2d');this.lvl=lvl;{const L=this.emoList(emoji);this.emo=L;this.emoKey=L.join('')}this.size()}
-  else{const L=this.emoList(emoji),k=L.join('');if(k!==this.emoKey){this.emoKey=k;this.emo=L;this.fl=[];this.lvl=lvl;this.size()}else if(lvl!==this.lvl){this.lvl=lvl;this.size()}}
+  if(!on){this.run=false;if(this.cv){this.cv.remove();this.cv=null;this.cx=null}this.fl=[];this.sp=[];this.sa=null;return}
+  if(!this.cv){const cv=document.createElement('canvas');cv.id='snowfx';cv.setAttribute('aria-hidden','true');document.body.appendChild(cv);this.cv=cv;this.cx=cv.getContext('2d');this.lvl=lvl;this.t=0;this.nextSanta=60*6;this.size()}
+  else if(lvl!==this.lvl){this.lvl=lvl;this.size()}
   if(!this.bound){this.bound=true;let t=0;window.addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>this.size(),150)})}
   if(!this.run){this.run=true;this.tick()}}};
 const musicFx={p:null,ready:false,url:'',vol:40,playing:false,want:false,off:false,armed:false,tok:0,apiLoading:false,q:[],
@@ -1413,7 +1444,7 @@ const musicFx={p:null,ready:false,url:'',vol:40,playing:false,want:false,off:fal
   try{this.off=localStorage.getItem('myshop_music_off')==='1'}catch(e){}
   this.build();this.arm();this.ui()},
  test(url,vol){this.set(url,vol);this.off=false;this.play()}};
-function applyFx(s){s=s||{};snowFx.set(!!s.snow,s.snowLevel,s.snowEmoji);musicFx.set(s.musicUrl,s.musicVol)}
+function applyFx(s){s=s||{};snowFx.set(!!s.snow,s.snowLevel);musicFx.set(s.musicUrl,s.musicVol)}
 
 /* ---------- ติดป้ายหัวคอลัมน์ให้ตารางหลังบ้าน (ใช้แสดงแบบการ์ดบนมือถือ) ---------- */
 function labelTables(){document.querySelectorAll('body.isadm table:not(.scrtbl),#app.st table').forEach(t=>{
