@@ -521,12 +521,12 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
  async boot(){if(this.booting)return;this.booting=true;
   try{await sbAuth.fresh();const row=await this.pull();
-   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');render();sbAuth.verify();this.bak(row.data);if(need)await this.push()}
+   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');try{render()}catch(e){console.error(e);toast('แสดงผลหน้าเว็บผิดพลาด: '+String(e&&e.message||e).slice(0,160),'err')}sbAuth.verify();this.bak(row.data);if(need)await this.push()}
    else if(!row){this.ok=true;
     if(await confirmBox('ยังไม่พบข้อมูลร้านบน Supabase ต้องการสร้างข้อมูลใหม่จากเครื่องนี้ใช่ไหม? (ถ้าเคยมีข้อมูลอยู่แล้ว ให้กดยกเลิกแล้วตรวจที่ Supabase ก่อน)','สร้างข้อมูลใหม่')){this.loaded=true;sbBanner('');await this.push()}
     else{this.loaded=false;sbBanner('ยังไม่มีข้อมูลร้านบน Supabase ระบบจึงไม่บันทึกข้อมูลใดๆ')}}
    else{this.loaded=false;sbBanner('ข้อมูลบน Supabase อยู่ในรูปแบบที่ไม่รู้จัก ระบบจึงไม่บันทึกทับ')}}
-  catch(e){console.error(e);this.ok=false;this.loaded=false;sbBanner('เชื่อมต่อ Supabase ไม่สำเร็จ ระบบจะไม่บันทึกข้อมูลเพื่อป้องกันข้อมูลถูกทับ');toast('เชื่อมต่อ Supabase ไม่สำเร็จ: '+(e.message||e),'err')}
+  catch(e){console.error(e);this.ok=false;this.loaded=false;sbBanner('เชื่อมต่อ Supabase ไม่สำเร็จ ('+String(e&&e.message||e).slice(0,160)+') ระบบจะไม่บันทึกข้อมูลเพื่อป้องกันข้อมูลถูกทับ');toast('เชื่อมต่อ Supabase ไม่สำเร็จ: '+(e.message||e),'err')}
   finally{this.booting=false}}};
 function sbBanner(msg){let b=document.getElementById('sbBanner');if(!msg){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.id='sbBanner';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:300;background:#b42318;color:#fff;padding:10px 14px;font-size:.9rem;display:flex;gap:10px;align-items:center;justify-content:space-between';document.body.appendChild(b)}
