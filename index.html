@@ -479,26 +479,58 @@ function migrate(d){purgeDemo(d);delete d.otp;d.ext=Object.assign({tg:{},dc:{}},
 function load(){try{const raw=localStorage.getItem(LS);if(raw){const d=JSON.parse(raw);if(d&&d.v===1)return migrate(d)}}catch(e){}
  const d=migrate(seed());try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}return d}
 /* ---------- Supabase sync (REST, ไม่ต้องใช้ไลบรารี) ---------- */
-const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,
+const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:false,lastBak:-1,
  h(extra){return Object.assign({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},extra||{})},
  url:'/rest/v1/shop_state',
  async pull(){const r=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&select=data,updated_at',{headers:this.h()});
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
   const j=await r.json();return j[0]||null},
- async push(){if(this.pushing){this.dirty=true;return}this.pushing=true;this.dirty=false;
-  try{const body=JSON.stringify({id:SB_ROW,data:db,updated_at:new Date().toISOString()});
+ bakId(n){return '00000000-0000-4000-8000-0000000000'+String(n+1).padStart(2,'0')},
+ bakIds(){return Array.from({length:12},(_,i)=>this.bakId(i))},
+ /* สำรองข้อมูล: 12 ช่อง หมุนเวียนช่องละ 6 ชม. (ย้อนหลังประมาณ 3 วัน) ช่องหนึ่งเขียนครั้งเดียวต่อรอบ */
+ async bak(data){try{const b=Math.floor(Date.now()/21600000);if(b===this.lastBak||!data)return;const id=this.bakId(b%12);
+   const c=await fetch(SB_URL+this.url+'?id=eq.'+id+'&select=updated_at',{headers:this.h()});
+   if(c.ok){const j=await c.json();if(j[0]&&Date.parse(j[0].updated_at)>=b*21600000){this.lastBak=b;return}}
+   const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id,data,updated_at:new Date().toISOString()})});
+   if(r.ok)this.lastBak=b}catch(e){}},
+ async push(){if(this.loaded!==true)return;if(this.pushing){this.dirty=true;return}this.pushing=true;this.dirty=false;
+  try{/* กันบันทึกข้อมูลเริ่มต้นทับข้อมูลจริง: ถ้าเซิร์ฟเวอร์ถูกแก้จากที่อื่น และเครื่องนี้เป็นชื่อร้านเริ่มต้น แต่เซิร์ฟเวอร์เป็นชื่ออื่น ให้หยุด */
+   const c=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&select=updated_at,store:data->settings->>storeName',{headers:this.h()});
+   if(!c.ok)throw new Error('Supabase '+c.status+' '+(await c.text().catch(()=>'')).slice(0,120));
+   const cur=(await c.json())[0];
+   if(cur&&cur.updated_at!==this.ver&&(!db.settings||db.settings.storeName===THEME_DEFAULT.storeName)&&cur.store&&cur.store!==THEME_DEFAULT.storeName){
+    this.loaded=false;sbBanner('หยุดบันทึกชั่วคราว: ข้อมูลในเครื่องนี้ดูเหมือนข้อมูลเริ่มต้น แต่บน Supabase เป็นข้อมูลร้านจริง กด "ลองใหม่" เพื่อโหลดข้อมูลล่าสุด');
+    const er=new Error('ป้องกันข้อมูลถูกทับ');er.blocked=true;throw er}
+   const body=JSON.stringify({id:SB_ROW,data:db,updated_at:new Date().toISOString()});
    const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body});
    if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
-   this.ver=JSON.parse(body).updated_at;if(this.ok===false)toast('เชื่อม Supabase สำเร็จแล้ว','ok');this.ok=true}
-  catch(e){console.error(e);if(this.ok!==false)toast('บันทึกขึ้น Supabase ไม่สำเร็จ (เก็บในเครื่องไว้ก่อน): '+(e.message||e),'err');this.ok=false}
+   this.ver=JSON.parse(body).updated_at;if(this.ok===false)toast('เชื่อมต่อ Supabase ได้แล้ว','ok');this.ok=true;this.bak(db)}
+  catch(e){console.error(e);if(this.ok!==false||e.blocked)toast(e.blocked?'หยุดบันทึกเพื่อป้องกันข้อมูลถูกทับ กด "ลองใหม่" ที่แถบด้านล่าง':'บันทึกขึ้น Supabase ไม่สำเร็จ (ข้อมูลยังอยู่ในเครื่องนี้): '+(e.message||e),'err');this.ok=false}
   finally{this.pushing=false;if(this.dirty)this.sched()}},
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
- async boot(){try{const row=await this.pull();
-   if(row&&row.data&&row.data.v===1){db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;render();if(purged)await this.push()}
-   else{this.ok=true;await this.push()} /* ยังไม่มีข้อมูลบน Supabase → อัปโหลดข้อมูลปัจจุบันขึ้นไป */}
-  catch(e){console.error(e);this.ok=false;toast('เชื่อม Supabase ไม่ได้ ใช้ข้อมูลในเครื่องแทน: '+(e.message||e),'err')}}};
+ async boot(){if(this.booting)return;this.booting=true;
+  try{const row=await this.pull();
+   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');render();this.bak(row.data);if(need)await this.push()}
+   else if(!row){this.ok=true;
+    if(await confirmBox('ยังไม่พบข้อมูลร้านบน Supabase ต้องการสร้างข้อมูลใหม่จากเครื่องนี้ใช่ไหม? (ถ้าเคยมีข้อมูลอยู่แล้ว ให้กดยกเลิกแล้วตรวจที่ Supabase ก่อน)','สร้างข้อมูลใหม่')){this.loaded=true;sbBanner('');await this.push()}
+    else{this.loaded=false;sbBanner('ยังไม่มีข้อมูลร้านบน Supabase ระบบจึงไม่บันทึกข้อมูลใดๆ')}}
+   else{this.loaded=false;sbBanner('ข้อมูลบน Supabase อยู่ในรูปแบบที่ไม่รู้จัก ระบบจึงไม่บันทึกทับ')}}
+  catch(e){console.error(e);this.ok=false;this.loaded=false;sbBanner('เชื่อมต่อ Supabase ไม่สำเร็จ ระบบจะไม่บันทึกข้อมูลเพื่อป้องกันข้อมูลถูกทับ');toast('เชื่อมต่อ Supabase ไม่สำเร็จ: '+(e.message||e),'err')}
+  finally{this.booting=false}}};
+function sbBanner(msg){let b=document.getElementById('sbBanner');if(!msg){if(b)b.remove();return}
+ if(!b){b=document.createElement('div');b.id='sbBanner';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:300;background:#b42318;color:#fff;padding:10px 14px;font-size:.9rem;display:flex;gap:10px;align-items:center;justify-content:space-between';document.body.appendChild(b)}
+ b.innerHTML=`<span>${esc(msg)}</span><button class="btn sm" style="background:#fff;color:#b42318;flex:none" data-act="sbRetry">ลองใหม่</button>`}
+/* ---------- ข้อมูลสำรอง ---------- */
+async function bakOpen(){const r=await fetch(SB_URL+sb.url+'?id=in.('+sb.bakIds().join(',')+')&select=id,updated_at,store:data->settings->>storeName&order=updated_at.desc',{headers:sb.h()});
+ if(!r.ok)throw new Error('Supabase '+r.status);const j=await r.json();
+ openModal(`<div class="row between"><h3 style="margin:0">ข้อมูลสำรอง</h3><button class="btn ghost sm" data-act="closeModal" aria-label="ปิด">✕</button></div><p class="muted" style="margin:6px 0 0">เลือกชุดข้อมูลที่ต้องการกู้คืน ข้อมูลปัจจุบันจะถูกแทนที่</p>${j.length?j.map(x=>`<div class="row between" style="padding:10px 0;border-top:1px solid var(--line);margin-top:8px"><div><b>${esc(x.store||'-')}</b><div class="muted" style="font-size:.85em">${esc(new Date(x.updated_at).toLocaleString('th-TH'))}</div></div><button class="btn sm" data-act="bakRestore" data-id="${esc(x.id)}">กู้คืน</button></div>`).join(''):'<p>ยังไม่มีข้อมูลสำรอง</p>'}`)}
+async function bakRestore(id){const r=await fetch(SB_URL+sb.url+'?id=eq.'+encodeURIComponent(id)+'&select=data',{headers:sb.h()});
+ if(!r.ok)throw new Error('Supabase '+r.status);const d=((await r.json())[0]||{}).data;if(!d||d.v!==1)throw new Error('ข้อมูลสำรองไม่ถูกต้อง');
+ const info='ร้าน '+((d.settings&&d.settings.storeName)||'-')+' / สินค้า '+(d.products||[]).length+' / สมาชิก '+(d.users||[]).length;
+ if(!await confirmBox('กู้คืนข้อมูลชุดนี้? ('+info+') ข้อมูลปัจจุบันจะถูกแทนที่ทั้งหมด','กู้คืน',true))return;
+ db=migrate(d);if(!save())return;closeModal();render();toast('กู้คืนข้อมูลแล้ว','ok')}
 function save(){try{localStorage.setItem(LS,JSON.stringify(db));sb.sched();return true}catch(e){toast('บันทึกไม่สำเร็จ: พื้นที่จัดเก็บของเบราว์เซอร์เต็ม ลองลบรูปที่ไม่ใช้ออก','err');return false}}
-function commit(fn){const snap=JSON.stringify(db);try{fn()}catch(e){db=JSON.parse(snap);toast(e.message||'เกิดข้อผิดพลาด','err');return false}
+function commit(fn){if(sb.loaded!==true){toast(sb.loaded===false?'ยังเชื่อมต่อ Supabase ไม่ได้ จึงยังไม่บันทึกข้อมูล (กด "ลองใหม่" ที่แถบด้านล่าง)':'กำลังเชื่อมต่อ Supabase กรุณารอสักครู่แล้วลองใหม่','err');return false}const snap=JSON.stringify(db);try{fn()}catch(e){db=JSON.parse(snap);toast(e.message||'เกิดข้อผิดพลาด','err');return false}
  if(!save()){db=JSON.parse(snap);return false}return true}
 
 /* ---------- Core domain helpers (ใช้ภายใน commit เท่านั้น) ---------- */
@@ -980,7 +1012,8 @@ function aNotify(){const E=Object.assign({tg:{},dc:{}},db.ext||{});
  
  <div class="row"><button class="btn primary">บันทึก</button><button type="button" class="btn ghost" data-act="extShow">แสดง/ซ่อนคีย์</button></div></form>
  </div><div class="card" style="margin-top:18px"><h3>ช่องทางติดต่อแอดมิน</h3><p class="muted">แสดงเป็นแถบใต้เส้นขั้นท้ายเมนูด้านข้างบนมือถือ กดแล้วเปิดลิงก์ในแท็บใหม่ ช่องไหนเว้นว่างไว้ แถบนั้นจะไม่แสดง</p>
- <form data-form="contact" class="fgrid" style="grid-template-columns:1fr"><label>LINE<input name="contactLine" maxlength="500" autocomplete="off" placeholder="https://line.me/ti/p/..." value="${esc((db.settings&&(db.settings.contactLine||db.settings.contactLink))||'')}"></label><label>Facebook<input name="contactFb" maxlength="500" autocomplete="off" placeholder="https://facebook.com/..." value="${esc((db.settings&&db.settings.contactFb)||'')}"></label><label>Instagram<input name="contactIg" maxlength="500" autocomplete="off" placeholder="https://instagram.com/..." value="${esc((db.settings&&db.settings.contactIg)||'')}"></label><p class="muted" style="font-size:.85em;margin:0">ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://</p><div class="row"><button class="btn primary">บันทึก</button></div></form></div></div>`}
+ <form data-form="contact" class="fgrid" style="grid-template-columns:1fr"><label>LINE<input name="contactLine" maxlength="500" autocomplete="off" placeholder="https://line.me/ti/p/..." value="${esc((db.settings&&(db.settings.contactLine||db.settings.contactLink))||'')}"></label><label>Facebook<input name="contactFb" maxlength="500" autocomplete="off" placeholder="https://facebook.com/..." value="${esc((db.settings&&db.settings.contactFb)||'')}"></label><label>Instagram<input name="contactIg" maxlength="500" autocomplete="off" placeholder="https://instagram.com/..." value="${esc((db.settings&&db.settings.contactIg)||'')}"></label><p class="muted" style="font-size:.85em;margin:0">ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://</p><div class="row"><button class="btn primary">บันทึก</button></div></form></div>
+ <div class="card" style="margin-top:18px"><h3>ข้อมูลสำรอง</h3><p class="muted">ระบบสำรองข้อมูลร้านบน Supabase อัตโนมัติ ย้อนหลังได้ประมาณ 3 วัน หากข้อมูลหายหรือถูกทับ กดดูรายการแล้วเลือกกู้คืนได้</p><div class="row"><button class="btn" data-act="bakOpen">ดูข้อมูลสำรอง</button></div></div></div>`}
 function aShopAccount(){const a=db.api;
  return `<div class="card"><h3>ตั้งค่า API ตรวจสอบสลิป</h3><p>สถานะ: <span id="apiBadge">${apiStatusBadge()}</span> ${a.statusAt?`<small class="muted">${fdate(a.statusAt)}</small>`:''}</p>${a.statusMsg?`<p class="muted" style="font-size:.88em">${esc(a.statusMsg)}</p>`:''}
  <form id="apiform" data-form="api" class="fgrid" style="grid-template-columns:1fr"><label class="chk"><input type="checkbox" name="enabled" ${a.enabled?'checked':''}> เปิดใช้ API ตรวจสอบสลิปอัตโนมัติ</label><label>API URL<input name="url" type="url" placeholder="https://api.example.com/verify-slip" value="${esc(a.url)}"></label><label>API Key<input name="key" id="apiKey" type="password" autocomplete="off" value="${esc(a.key)}"></label><label>API Secret (ถ้าผู้ให้บริการกำหนด)<input name="secret" id="apiSecret" type="password" autocomplete="off" value="${esc(a.secret)}"></label>
@@ -1017,7 +1050,7 @@ const A=fn=>{fn.admin=true;return fn};
 const acts={
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
- toggleNav(){ui.nav=!ui.nav;render()},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
+ toggleNav(){ui.nav=!ui.nav;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
  logout(){try{localStorage.removeItem(SES)}catch(e){}toast('ออกจากระบบแล้ว');nav('')},
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
@@ -1350,10 +1383,10 @@ function labelTables(){document.querySelectorAll('body.isadm table:not(.scrtbl),
 let ltQ=0;new MutationObserver(()=>{if(ltQ)return;ltQ=requestAnimationFrame(()=>{ltQ=0;labelTables()})}).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- Init ---------- */
-db=load();if(purged)save();
+db=load();if(purged){try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}}
 render();
 sb.boot();
-document.addEventListener('visibilitychange',async()=>{if(document.hidden||sb.pushing||sb.dirty||sb.t&&sb.ok===null)return;try{const row=await sb.pull();if(row&&row.updated_at&&row.updated_at!==sb.ver&&row.data&&row.data.v===1&&!$('#modalRoot').innerHTML.trim()){db=migrate(row.data);sb.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}render()}}catch(e){}});
+document.addEventListener('visibilitychange',async()=>{if(document.hidden)return;if(sb.loaded!==true){if(sb.loaded===false&&!sb.booting)sb.boot();return}if(sb.pushing||sb.dirty||sb.t&&sb.ok===null)return;try{const row=await sb.pull();if(row&&row.updated_at&&row.updated_at!==sb.ver&&row.data&&row.data.v===1&&!$('#modalRoot').innerHTML.trim()){db=migrate(row.data);sb.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}render()}}catch(e){}});
 </script>
 </body>
 </html>
