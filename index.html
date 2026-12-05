@@ -1309,7 +1309,7 @@ async function testApi(){const f=$('#apiform');if(!f)return;const url=f.url.valu
  const b=$('#apiBadge');if(b)b.innerHTML=apiStatusBadge();let st='fail',msg='';const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),10000);
  try{const c=db.api,headers={'Content-Type':'application/json'};if(c.key){headers['Authorization']='Bearer '+c.key;headers['x-api-key']=c.key}if(c.secret)headers['x-api-secret']=c.secret;
   const res=await fetch(c.url,{method:'POST',headers,body:JSON.stringify({test:true}),signal:ctrl.signal});
-  if(res.ok){st='ok';msg='เชื่อมต่อสำเร็จ (HTTP '+res.status+')'}else{msg='เซิร์ฟเวอร์ตอบกลับ HTTP '+res.status+' — ตรวจสอบ URL/คีย์'}}
+  if(res.ok){st='ok';msg='เชื่อมต่อสำเร็จ (HTTP '+res.status+')'}else{const ej=await res.json().catch(()=>null);const em=ej&&(ej.message||ej.msg||ej.error);msg='เซิร์ฟเวอร์ตอบกลับ HTTP '+res.status+' — ตรวจสอบ URL/คีย์'+(em?' ('+String(em).slice(0,80)+')':'')}}
  catch(e){msg='เชื่อมต่อไม่ได้ (URL ผิด ออฟไลน์ หรือเซิร์ฟเวอร์บล็อก CORS)'}finally{clearTimeout(tm)}
  commit(()=>{db.api.status=st;db.api.statusAt=new Date().toISOString();db.api.statusMsg=msg});toast(msg,st==='ok'?'ok':'err');render()}
 
