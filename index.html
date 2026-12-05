@@ -672,6 +672,7 @@ function fontStack(f){return f==='ระบบ (System)'?'system-ui,-apple-syste
 const loadedFonts=new Set();
 function loadFont(f){if(!f||f==='ระบบ (System)'||loadedFonts.has(f))return;loadedFonts.add(f);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@'+(FONT_W[f]||'400;500;600;700;800')+'&display=swap';document.head.appendChild(l)}
 function applyTheme(s,el){el=el||document.documentElement;const st=el.style;
+ if(el===document.documentElement&&s.logo){try{['apple-touch-icon','icon'].forEach(r=>{let l=document.querySelector('link[rel="'+r+'"]');if(!l){l=document.createElement('link');l.rel=r;document.head.appendChild(l)}l.href=s.logo})}catch(e){}}
  st.setProperty('--primary',s.primary);st.setProperty('--secondary',s.secondary);st.setProperty('--bg',s.bg);st.setProperty('--surface',s.surface);st.setProperty('--text',s.text);
  st.setProperty('--on-primary',contrast(s.primary));st.setProperty('--on-secondary',contrast(s.secondary));
  st.setProperty('--font',fontStack(s.font));st.setProperty('--fs',(+s.fontSize||16)+'px');st.setProperty('--hw',String(s.headWeight||700));
