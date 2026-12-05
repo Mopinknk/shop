@@ -433,6 +433,19 @@ body:not(.isadm) .nav span{overflow:hidden;text-overflow:ellipsis;max-width:100%
 body:not(.isadm) #toasts{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 }
+
+/* มือถือ: ให้ชื่อร้านอ่านออก ไม่ถูกบีบ */
+@media(max-width:860px){
+.hrow{gap:6px}
+.hrow>.brand{flex:1 1 auto;min-width:0;gap:8px;font-size:1em}
+.hrow>.brand img,.hrow>.brand .blogo{max-width:40px;flex:none}
+.hrow>.brand b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;font-size:clamp(.74rem,3.7vw,1rem)}
+.hact{gap:4px}
+.hact .btn.sm{padding:.45em .6em}
+.ubtn{gap:5px;padding:3px 8px 3px 3px}
+.ubal{font-size:.82em}
+.ucar{font-size:.7em}
+}
 </style>
 </head>
 <body>
@@ -815,10 +828,10 @@ function vCategory(id){const c=db.categories.find(x=>x.id===id);
 function shopFiltered(){const f=ui.shop,q=f.q.trim().toLowerCase();let l=visibleProducts().filter(p=>(!q||p.name.toLowerCase().includes(q)||(p.description||'').toLowerCase().includes(q))&&(!f.cat||p.categoryId===f.cat)&&(!f.type||p.type===f.type));
  const sold=soldMap(),pf=p=>priceFor(p,me).price;
  if(f.sort==='asc')l.sort((a,b)=>pf(a)-pf(b));else if(f.sort==='desc')l.sort((a,b)=>pf(b)-pf(a));else if(f.sort==='name')l.sort((a,b)=>a.name.localeCompare(b.name,'th'));else if(f.sort==='sold')l.sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0));return l}
-function shopListHtml(){const l=shopFiltered();if(!l.length)return empty('หาสินค้าที่ตรงกับที่เลือกไม่เจอเลย ลองปรับตัวกรองดูนะคะ');
- if(ui.shop.type)return `<div class="pgrid">${l.map(pcard).join('')}</div>`;
- const a=l.filter(p=>p.type==='stock'),b=l.filter(p=>p.type==='preorder');
- return (a.length?`<div class="sec" style="margin-top:0"><h2>สินค้าพร้อมส่ง <small class="muted">(${a.length})</small></h2><div class="pgrid">${a.map(pcard).join('')}</div></div>`:'')+(b.length?`<div class="sec"><h2>สินค้าพรีออเดอร์ <small class="muted">(${b.length})</small></h2><div class="pgrid">${b.map(pcard).join('')}</div></div>`:'')}
+function shopListHtml(){const inS=p=>p.type!=='stock'||(p.options&&p.options.length?p.options.some(o=>avail(o)>0):(+p.stock||0)>0);
+ const l=shopFiltered().filter(inS);if(!l.length)return empty('หาสินค้าที่ตรงกับที่เลือกไม่เจอเลย ลองปรับตัวกรองดูนะคะ');
+ const a=l.filter(p=>p.type==='stock'),b=l.filter(p=>p.type!=='stock');
+ return `<div class="pgrid">${a.concat(b).map(pcard).join('')}</div>`}
 function vProducts(){const f=ui.shop;
  return `<section class="container page"><h1>สินค้าทั้งหมด</h1><div id="shopList">${shopListHtml()}</div></section>`}
 function pqHtml(p,max,price){if(!ui.pq||ui.pq.pid!==p.id)ui.pq={pid:p.id,qty:1};ui.pq.qty=Math.max(1,Math.min(max||1,ui.pq.qty));const q=ui.pq.qty;
