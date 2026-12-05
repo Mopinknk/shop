@@ -265,17 +265,7 @@ td.num,th.num{text-align:right}
 .atop{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
 .atop h2{margin:0;font-size:1.15em}
 .abody{padding:20px}
-@media(max-width:900px){.abody{padding:14px 14px 96px}}
-/* admin menu = bottom bar */
-.adm{display:block}
-.adm .side{position:fixed;left:0;right:0;top:auto;bottom:0;height:auto;width:auto;z-index:60;display:flex;flex-direction:row;align-items:stretch;gap:4px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08);transform:none;transition:none}
-.adm .side::-webkit-scrollbar{display:none}
-.adm .side .brand,.adm .side hr{display:none}
-.adm .side a{flex:0 0 auto;min-width:76px;max-width:112px;flex-direction:column;justify-content:center;text-align:center;gap:2px;margin:0;padding:.5em .65em;font-size:.78em;line-height:1.25;white-space:normal}
-.adm .atop .mob{display:none!important}
-.adm .abody{padding-bottom:96px}
-body.isadm #toasts{bottom:84px}
-body.isadm .fxbtn{bottom:84px}
+@media(max-width:900px){.adm{display:block}.side{position:fixed;left:0;top:0;bottom:0;width:260px;z-index:60;transform:translateX(-100%);transition:.2s}.side.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.3)}.abody{padding:14px}}
 .announce{background:var(--primary);color:#fff;text-align:center;padding:9px 14px;font-size:.92em;font-weight:600;word-break:break-word}
 .shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 0 18px}
 .shortcuts .sc{display:block;position:relative;border-radius:var(--radius);overflow:hidden;aspect-ratio:2/1;background:linear-gradient(120deg,var(--primary),var(--secondary));box-shadow:0 2px 10px rgba(0,0,0,.08);transition:transform .15s,box-shadow .15s;color:#fff}
@@ -427,6 +417,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
 .modal{border-radius:24px;animation:popin .28s cubic-bezier(.34,1.56,.64,1)}
 .badge,.tag,.chip{border-radius:999px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ร้านค้า: เมนูแถบล่าง (มือถือ) */
+@media(max-width:860px){
+body:not(.isadm){padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+body:not(.isadm) .mob,body:not(.isadm) .navbd,body:not(.isadm) .navhead{display:none!important}
+body:not(.isadm) .nav{display:flex;flex-direction:row;align-items:stretch;gap:4px;position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08);transform:none;visibility:visible;animation:none;z-index:60}
+body:not(.isadm) .nav::-webkit-scrollbar{display:none}
+body:not(.isadm) .nav>a,body:not(.isadm) .nav .mobonly>a,body:not(.isadm) .nav .mobonly>.btn{flex:1 0 auto;min-width:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:12px;padding:.55em .6em;font-size:.8em;line-height:1.25;white-space:nowrap;margin:0;width:auto}
+body:not(.isadm) .nav .mobonly{display:contents;margin:0}
+body:not(.isadm) .nav .mobonly hr{display:none}
+body:not(.isadm) #toasts{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body:not(.isadm) .fxbtn{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 </head>
 <body>
@@ -1074,7 +1077,7 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  if(r[0]==='admin'){if(!me||me.role!=='admin'){if(me){toast('หลังบ้านสำหรับเจ้าของร้านเท่านั้นนะคะ','err')}nav(me?'':'login');return}
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
- document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;{const sd=$('.side'),on=sd&&sd.querySelector('a.on');if(on)sd.scrollLeft=on.offsetLeft-(sd.clientWidth-on.offsetWidth)/2}
+ document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000)}
 window.addEventListener('hashchange',()=>{ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
