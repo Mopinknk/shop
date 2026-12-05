@@ -446,6 +446,15 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .ubal{font-size:.82em}
 .ucar{font-size:.7em}
 }
+
+/* ข้อความแจ้งเตือนหน้าเติมเงิน */
+.slipnote{text-align:center;display:grid;gap:10px;padding:4px 2px}
+.slipnote p{margin:0;line-height:1.5}
+.sn-time{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--primary);font-size:1.02em}
+.sn-time svg{flex:none}
+.sn-bbl{color:var(--muted);font-size:.92em}
+.sn-warn{color:var(--err);font-size:.92em}
+.sn-fee{color:var(--muted);font-size:.85em}
 </style>
 </head>
 <body>
@@ -890,7 +899,8 @@ function vTopup(){const u=me,banks=db.banks.filter(b=>b.active&&b.showOnStore).s
  return `<section class="container page"><h1>เติมเงิน</h1><div class="two"><div class="card"><div class="row between"><span class="muted">ยอดเงินคงเหลือ</span><b class="bal" style="font-size:1.5em">${money(u.balance)}</b></div>
  <form data-form="topup" class="fgrid" style="grid-template-columns:1fr;margin-top:12px">
  <div><b>1) เลือกบัญชีที่โอนเงิน</b><div style="display:grid;gap:8px;margin-top:8px">${banks.length?banks.map((b,i)=>`<label class="bank"><input type="radio" name="bankId" value="${b.id}" ${i===0?'checked':''}><span style="color:var(--text)"><b>${esc(b.bankName)}</b> ${b.primary?badge('บัญชีหลัก','ok'):''}<br>เลขที่: <b>${esc(b.accNo)}</b> <button type="button" class="btn sm" data-act="copyTxt" data-v="${esc(String(b.accNo).replace(/[^0-9]/g,'')||b.accNo)}" data-m="เลขบัญชี">คัดลอก</button><br><small class="muted">ชื่อบัญชี: ${esc(b.accName)}</small>${b.qr?`<br><img src="${b.qr}" alt="QR โอนเงิน" style="width:200px;max-width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:6px"><br><small class="muted">สแกน QR เพื่อโอนเงิน</small>`:''}</span></label>`).join(''):empty('ร้านยังไม่ได้ตั้งบัญชีรับเงิน ทักแอดมินได้เลยนะคะ')}</div></div>
- <div><b>2) แนบสลิปการโอนเงิน</b><div style="margin-top:8px">${imgField('slip','',{max:1000,q:0.72,bytes:180000,hint:'เลือกรูปสลิปจากเครื่อง ระบบจะแสดงตัวอย่างและบีบอัดก่อนส่ง'})}</div></div>
+ <div><b>2) แนบสลิปการโอนเงิน</b><div style="margin-top:8px">${imgField('slip','',{max:1000,q:0.72,bytes:180000,hint:'รูปต้องเกิดจากการสร้างโดยแอพธนาคารและมี QR Code เท่านั้น (รองรับ PNG, JPEG)'})}</div></div>
+ <div class="slipnote"><p class="sn-time"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>ต้องอัปโหลดสลิปภายใน 30 นาทีหลังโอน</b></p><p class="sn-bbl">กรณีโอนเงินจากธนาคารกรุงเทพ (BBL)<br>กรุณารอ 5-10 นาทีหลังการโอนก่อนแนบสลิป</p><p class="sn-warn">จำเป็นต้องทำการโอนเงินผ่านแอพพลิเคชั่น Mobile Banking ของธนาคาร <b>ที่มี QR Code ในสลิปโอนเงิน</b> มิเช่นนั้นระบบจะไม่สามารถตรวจสอบการโอนเงินของท่านได้ (ไม่รองรับสลิปธนาคารที่ไม่มี QR Code หรือการโอนจาก E-Wallet)</p><p class="sn-fee">ไม่มีค่าธรรมเนียม</p></div>
  <button class="btn primary block" ${banks.length?'':'disabled'}>ส่งสลิปเพื่อเติมเงิน</button>
  <p class="muted" style="font-size:.85em">ระบบจะตรวจสอบสลิปและป้องกันสลิปซ้ำ เมื่อสลิปผ่านการตรวจสอบ ระบบจะเติมยอดเงินเข้ากระเป๋าให้ทันทีตามยอดที่อ่านได้จากสลิป</p></form></div>
  <div class="card"><h3>ประวัติการเติมเงิน</h3>${mine.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th class="num">จำนวน</th><th>สถานะ</th></tr></thead><tbody>${mine.map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td class="num">${amtTxt(t)}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.note?`<br><small class="muted">${esc(t.note)}</small>`:''}${t.status==='pending'&&t.apiMsg?`<br><small class="muted">${esc(t.apiMsg)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีประวัติการเติมเงิน')}</div></div></section>`}
