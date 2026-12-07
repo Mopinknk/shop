@@ -643,6 +643,15 @@ const MSGS=[
  {id:'orderAdmin',name:'มีคำสั่งซื้อใหม่',to:'แอดมิน',def:'คำสั่งซื้อใหม่ {เลขที่}: {สินค้า} ×{จำนวน} จาก {ลูกค้า}',sample:{'เลขที่':'ORD-261207-0001','สินค้า':'Netflix 1 เดือน','จำนวน':1,'ลูกค้า':'สมชาย'}},
  {id:'payAdmin',name:'ได้รับชำระเงิน',to:'แอดมิน',def:'ได้รับชำระ {จำนวนเงิน} จาก {ลูกค้า} ({เลขที่})',sample:{'จำนวนเงิน':'฿100','ลูกค้า':'สมชาย','เลขที่':'ORD-261207-0001'}}
 ];
+const vdesc=id=>({
+ restock:{'สินค้า':'ชื่อสินค้า (ถ้าเพิ่มที่ตัวเลือกใด จะต่อชื่อตัวเลือกให้ด้วย)','จำนวน':'จำนวนชิ้นที่เพิ่มครั้งนี้','คงเหลือ':'จำนวนพร้อมส่งทั้งหมดหลังเพิ่ม'},
+ status:{'เลขที่':'เลขที่คำสั่งซื้อ เช่น ORD-261207-0001','สถานะ':'สถานะใหม่ของคำสั่งซื้อ ได้แก่ '+Object.values(ST).map(x=>x[0]).join(' / ')},
+ payCust:{'จำนวนเงิน':'ยอดที่ชำระ เช่น ฿100','เลขที่':'เลขที่คำสั่งซื้อ'},
+ topupOk:{'เลขที่':'เลขที่รายการเติมเงิน เช่น TOP-261207-0001','จำนวนเงิน':'ยอดที่เติมเข้ากระเป๋า'},
+ topupFail:{'เลขที่':'เลขที่รายการเติมเงิน','สาเหตุ':'เหตุผลที่ตรวจสอบไม่ผ่าน เช่น สลิปซ้ำ'},
+ orderAdmin:{'เลขที่':'เลขที่คำสั่งซื้อ','สินค้า':'ชื่อสินค้าที่สั่ง','จำนวน':'จำนวนชิ้นที่สั่ง','ลูกค้า':'ชื่อลูกค้า'},
+ payAdmin:{'จำนวนเงิน':'ยอดที่ได้รับ','ลูกค้า':'ชื่อลูกค้าที่จ่าย','เลขที่':'เลขที่คำสั่งซื้อ'}
+})[id]||{};
 const msgTpl=id=>{const c=db.notifyMsgs&&db.notifyMsgs[id];return typeof c==='string'&&c.trim()?c:MSGS.find(m=>m.id===id).def};
 const msgText=(id,v)=>msgTpl(id).replace(/\{([^{}]+)\}/g,(x,k)=>k in v?String(v[k]):x);
 /* เรียกภายใน commit หลังเพิ่มสต๊อก: before = stockSnap(p) ก่อนเพิ่ม — ถ้าจำนวนพร้อมขายเพิ่มขึ้น แจ้งลูกค้าทุกคน 1 ข้อความ (quiet=true ข้ามการแจ้ง) คืน 1 ถ้าแจ้ง */
@@ -1096,8 +1105,9 @@ function aNotifyMsgs(){const cur=db.notifyMsgs||{};
  <label>หัวข้อของแจ้งเตือนบนมือถือ (เว้นว่าง = ใช้ชื่อร้าน)<input name="pushTitle" maxlength="60" value="${esc(cur.pushTitle||'')}" placeholder="${esc((db.settings&&db.settings.storeName)||'MyShop')}"></label>
  ${MSGS.map(m=>`<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><div class="row between"><b>${esc(m.name)}</b>${badge('ส่งถึง: '+m.to,m.to==='แอดมิน'?'err':'info')}</div>
  <textarea name="m_${m.id}" rows="2" maxlength="200" required style="margin-top:8px;width:100%">${esc(msgTpl(m.id))}</textarea>
- <small class="muted" style="display:block;margin-top:6px">ตัวแปร: ${Object.keys(m.sample).map(k=>'<b>{'+esc(k)+'}</b>').join(' ')}</small>
- <small class="muted" style="display:block">ตัวอย่างที่บันทึกไว้: ${esc(msgText(m.id,m.sample))}</small>
+ <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--soft)"><small class="muted" style="display:block;margin-bottom:4px">ตัวแปรที่ใช้ได้ในข้อความนี้ (กดที่ตัวแปรเพื่อใส่ในข้อความตรงตำแหน่งเคอร์เซอร์):</small>
+ ${Object.entries(vdesc(m.id)).map(([k,d])=>`<div style="display:flex;gap:8px;align-items:baseline;margin:3px 0"><button type="button" class="btn sm" data-act="notiVarIns" data-id="${m.id}" data-v="${esc(k)}">{${esc(k)}}</button><small class="muted">= ${esc(d)}</small></div>`).join('')}</div>
+ <small class="muted" style="display:block;margin-top:6px">ตัวอย่างที่ผู้รับจะเห็น (ตามข้อความที่บันทึกไว้): ${esc(msgText(m.id,m.sample))}</small>
  <button type="button" class="btn sm" style="margin-top:6px" data-act="notiMsgReset" data-id="${m.id}">คืนค่าเริ่มต้น</button></div>`).join('')}
  <button class="btn primary">บันทึกข้อความทั้งหมด</button></form></div></div>`}
 function aNotify(){const E=Object.assign({tg:{},dc:{}},db.ext||{});
@@ -1163,6 +1173,7 @@ const acts={
  orderView(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(o&&o.type==='stock'&&o.items&&o.items.length&&o.status!=='cancelled')receiptModal(o);else if(o)openModal(orderDetailHtml(o,false)+`<div class="row end" style="margin-top:14px"><button class="btn" data-act="closeModal">ปิด</button></div>`)},
  imgClear(el){const k=el.dataset.key;imgState[k]='';const pv=$('#prev-'+k);if(pv)pv.textContent='ยังไม่ได้เลือกรูป';const m=$('#meta-'+k);if(m)m.textContent='ลบรูปแล้ว • กดบันทึกเพื่อยืนยัน';if(imgHooks[k])imgHooks[k]('')},
  openBell(){openBell()},
+ notiVarIns:A(el=>{const f=el.closest('form'),t=f&&f['m_'+el.dataset.id];if(!t)return;const v='{'+el.dataset.v+'}',a=t.selectionStart==null?t.value.length:t.selectionStart,b=t.selectionEnd==null?a:t.selectionEnd;t.value=t.value.slice(0,a)+v+t.value.slice(b);t.focus();t.selectionStart=t.selectionEnd=a+v.length}),
  notiMsgReset:A(el=>{const f=el.closest('form'),m=MSGS.find(x=>x.id===el.dataset.id);if(f&&m)f['m_'+m.id].value=m.def}),
  notifGo(el){closeModal();location.hash=el.dataset.href},
  notifRead(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs.forEach(n=>{if(to.includes(n.to))n.read=true;else if(n.to==='all'&&me.role!=='admin'){const r=n.readBy=n.readBy||[];if(!r.includes(me.id))r.push(me.id)}})});closeModal();render()},
