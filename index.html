@@ -529,7 +529,7 @@ function purgeDemo(d){ /* ล้างประวัติตัวอย่า
  d.orders=[];d.topups=[];d.tx=[];d.notifs=[];d.counters={order:0,topup:0};
  (d.users||[]).forEach(u=>{u.balance=0});
  (d.products||[]).forEach(p=>{if(Array.isArray(p.items)){p.items.forEach(i=>{i.sold=false;i.orderId=''});if(p.type==='stock')p.stock=p.items.length}})}
-function migrate(d){purgeDemo(d);if(Array.isArray(d.users)){d.users=d.users.filter(u=>!(u.email==='admin@shop.com'&&u.pass===pwHash('admin123')));d.users.forEach(u=>{if(u.role==='admin'&&!(u.sbAuth&&ADMIN_UIDS.includes(u.authId)))u.role='member'})}delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];
+function migrate(d){purgeDemo(d);if(Array.isArray(d.users)){d.users=d.users.filter(u=>!(u.email==='admin@shop.com'&&u.pass===pwHash('admin123')));d.users.forEach(u=>{if(u.role==='admin'&&!(u.sbAuth&&ADMIN_UIDS.includes(u.authId)))u.role='member'})}delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];if(d.notifyTpl&&d.notifyTpl.restock){d.notifyMsgs=d.notifyMsgs||{};if(!d.notifyMsgs.restock)d.notifyMsgs.restock=d.notifyTpl.restock;delete d.notifyTpl}
 
  if(!d.tplSeeded){d.tplSeeded=true;if(!d.templates.length)d.templates=[{id:uid(),name:'Netflix / บัญชีจอ',body:'{บริการ}\nMAIL : {อีเมล}\nPASS : {รหัสผ่าน}\nSCREEN : {จอ}\nPIN : {PIN}\nEXP : {วันหมดอายุ}'},{id:uid(),name:'แบบทั่วไป (ไทย)',body:'{บริการ}\nอีเมล: {อีเมล}\nรหัสผ่าน: {รหัสผ่าน}\nโปรไฟล์/จอ: {จอ} (PIN {PIN})\nหมดอายุ: {วันหมดอายุ}'}]}
  if(!d.shortcutsSeeded){d.shortcutsSeeded=true;if(!d.shortcuts.length)d.shortcuts=[['สินค้าทั้งหมด','#/products'],['เติมเงิน','#/topup'],['หมวดหมู่สินค้า','#/categories'],['คำสั่งซื้อของฉัน','#/orders']].map((x,i)=>({id:uid(),title:x[0],url:x[1],image:'',active:true,order:i}));d.settings=d.settings||{};if(!d.settings.announce)d.settings.announce='ยินดีต้อนรับ — เว็บไซต์พร้อมให้บริการ กดสั่งซื้อได้ตลอด 24 ชม.'}(d.orders||[]).forEach(o=>{if(o.type==='stock'&&o.status!=='done'&&o.status!=='cancelled'){o.status='done';(o.history=o.history||[]).push({status:'done',at:new Date().toISOString()})}});(d.products||[]).forEach(p=>{if(!Array.isArray(p.options))p.options=[];if(!Array.isArray(p.items)){p.items=[];if(p.type==='stock')for(let i=1;i<=(+p.stock||0);i++)p.items.push({id:uid(),text:p.name+' #'+String(i).padStart(3,'0'),sold:false,orderId:''})}});return d}
@@ -633,14 +633,24 @@ function syncStock(p){if(p.options&&p.options.length)p.price=Math.min(...p.optio
 /* ---------- แจ้งเตือนลูกค้าทุกคนเมื่อแอดมินเพิ่มสต๊อก (to:'all' = ลูกค้าทุกคน; Web Push ส่งเฉพาะเครื่องที่ลูกค้าเปิดรับเอง) ---------- */
 const stockSnap=p=>{const m={};if(p.options&&p.options.length)p.options.forEach(o=>{m[o.id]=avail(o)});else m['']=avail({items:p.items});return m};
 const stockTotal=m=>Object.values(m).reduce((s,n)=>s+n,0);
-const RESTOCK_TPL='สินค้า "{สินค้า}" เข้าสต๊อกเพิ่ม {จำนวน} ชิ้น เหลือพร้อมส่ง {คงเหลือ} ชิ้น';
-const restockText=v=>String((db.notifyTpl&&db.notifyTpl.restock)||RESTOCK_TPL).replace(/\{(สินค้า|จำนวน|คงเหลือ)\}/g,(m,k)=>v[k]);
+/* ---------- ข้อความแจ้งเตือนทั้งหมด (แก้ได้ที่หน้าแอดมิน > ข้อความแจ้งเตือน เก็บใน db.notifyMsgs) ---------- */
+const MSGS=[
+ {id:'restock',name:'แอดมินเพิ่มสต๊อกสินค้า',to:'ลูกค้าทุกคน',def:'สินค้า "{สินค้า}" เข้าสต๊อกเพิ่ม {จำนวน} ชิ้น เหลือพร้อมส่ง {คงเหลือ} ชิ้น',sample:{'สินค้า':'Netflix 1 เดือน','จำนวน':5,'คงเหลือ':8}},
+ {id:'status',name:'สถานะคำสั่งซื้อเปลี่ยน',to:'ลูกค้าเจ้าของคำสั่งซื้อ',def:'คำสั่งซื้อ {เลขที่} เปลี่ยนสถานะเป็น "{สถานะ}"',sample:{'เลขที่':'ORD-261207-0001','สถานะ':'สำเร็จ'}},
+ {id:'payCust',name:'ชำระเงินซื้อสินค้าสำเร็จ',to:'ลูกค้า',def:'ชำระเงิน {จำนวนเงิน} สำหรับ {เลขที่} สำเร็จ',sample:{'จำนวนเงิน':'฿100','เลขที่':'ORD-261207-0001'}},
+ {id:'topupOk',name:'เติมเงินสำเร็จ',to:'ลูกค้า',def:'เติมเงิน {เลขที่} จำนวน {จำนวนเงิน} สำเร็จ',sample:{'เลขที่':'TOP-261207-0001','จำนวนเงิน':'฿500'}},
+ {id:'topupFail',name:'เติมเงินไม่ผ่านการตรวจสอบ',to:'ลูกค้า',def:'รายการเติมเงิน {เลขที่} ไม่ผ่านการตรวจสอบ: {สาเหตุ}',sample:{'เลขที่':'TOP-261207-0001','สาเหตุ':'สลิปซ้ำ'}},
+ {id:'orderAdmin',name:'มีคำสั่งซื้อใหม่',to:'แอดมิน',def:'คำสั่งซื้อใหม่ {เลขที่}: {สินค้า} ×{จำนวน} จาก {ลูกค้า}',sample:{'เลขที่':'ORD-261207-0001','สินค้า':'Netflix 1 เดือน','จำนวน':1,'ลูกค้า':'สมชาย'}},
+ {id:'payAdmin',name:'ได้รับชำระเงิน',to:'แอดมิน',def:'ได้รับชำระ {จำนวนเงิน} จาก {ลูกค้า} ({เลขที่})',sample:{'จำนวนเงิน':'฿100','ลูกค้า':'สมชาย','เลขที่':'ORD-261207-0001'}}
+];
+const msgTpl=id=>{const c=db.notifyMsgs&&db.notifyMsgs[id];return typeof c==='string'&&c.trim()?c:MSGS.find(m=>m.id===id).def};
+const msgText=(id,v)=>msgTpl(id).replace(/\{([^{}]+)\}/g,(x,k)=>k in v?String(v[k]):x);
 /* เรียกภายใน commit หลังเพิ่มสต๊อก: before = stockSnap(p) ก่อนเพิ่ม — ถ้าจำนวนพร้อมขายเพิ่มขึ้น แจ้งลูกค้าทุกคน 1 ข้อความ (quiet=true ข้ามการแจ้ง) คืน 1 ถ้าแจ้ง */
 function restockNotify(p,before,quiet){if(!p||p.type!=='stock'||!before||quiet||db.notify.restock===false||!p.active||!catActive(p.categoryId))return 0;
  const after=stockSnap(p),add=stockTotal(after)-stockTotal(before);if(add<=0)return 0;
  const up=p.options&&p.options.length?p.options.filter(o=>(after[o.id]||0)>(before[o.id]||0)):[];
  const vars={'สินค้า':p.name+(up.length?' ('+up.map(o=>o.name).join(', ')+')':''),'จำนวน':add,'คงเหลือ':stockTotal(after)};
- notify('restock',restockText(vars),'all','#/product/'+p.id);return 1}
+ notify('restock',msgText('restock',vars),'all','#/product/'+p.id);return 1}
 function createOrder(u,p,qty,iso,opt){iso=iso||new Date().toISOString();const pr=priceFor(p,u,opt);const total=r2(pr.price*qty);
  let taken=[];if(p.type==='stock'){taken=(opt?itemsOf(p,opt.id):(p.items||[])).filter(i=>!i.sold);if(taken.length<qty)throw new Error('สินค้าคงเหลือไม่เพียงพอ');taken=taken.slice(0,qty)}
  const o={id:uid(),no:nextNo('ORD','order',iso),userId:u.id,productId:p.id,optionId:opt?opt.id:'',name:p.name+(opt?' • '+opt.name:''),type:p.type,qty,unitPrice:pr.price,total,status:p.type==='stock'?'done':'po_wait',etaDate:p.etaDate||'',createdAt:iso,history:[],refunded:false,items:taken.map(i=>i.text)};taken.forEach(i=>{i.sold=true;i.orderId=o.id});syncStock(p);
@@ -651,14 +661,14 @@ function approveTopup(id,by){const t=db.topups.find(x=>x.id===id);if(!t)throw ne
  if(t.slipHash&&db.topups.some(x=>x.id!==t.id&&x.slipHash===t.slipHash&&x.status==='approved'))throw new Error('สลิปนี้เคยถูกใช้เติมเงินแล้ว (สลิปซ้ำ)');
  const u=db.users.find(x=>x.id===t.userId);if(!u)throw new Error('ไม่พบสมาชิก');const now=new Date().toISOString();
  t.status='approved';t.reviewedAt=now;t.reviewedBy=by;addTx(u,'topup',t.amount,t.no,'เติมเงินเข้ากระเป๋า',now);
- notify('topup',`เติมเงิน ${t.no} จำนวน ${money(t.amount)} สำเร็จ`,u.id)}
+ notify('topup',msgText('topupOk',{'เลขที่':t.no,'จำนวนเงิน':money(t.amount)}),u.id)}
 function notify(type,text,to,link){if(db.notify[type]===false)return;if(to==='admin')extPush(text);if(pushFx)pushFx.q(text,to,link);db.notifs.push({id:uid(),type,text,to,link:link||'',read:false,createdAt:new Date().toISOString()});if(db.notifs.length>300)db.notifs.splice(0,db.notifs.length-300)}
 function setOrderStatus(id,ns){const o=db.orders.find(x=>x.id===id);if(!o)throw new Error('ไม่พบคำสั่งซื้อ');
  if(o.status==='cancelled')throw new Error('คำสั่งซื้อที่ยกเลิกแล้วแก้ไขไม่ได้');if(!FLOW[o.type].includes(ns))throw new Error('สถานะไม่ถูกต้อง');
  const now=new Date().toISOString();
  if(ns==='cancelled'&&!o.refunded){const u=db.users.find(x=>x.id===o.userId);if(u)addTx(u,'refund',o.total,o.no,'คืนเงินจากการยกเลิก '+o.name,now);o.refunded=true;
   if(o.type==='stock'){const p=db.products.find(x=>x.id===o.productId);if(p){allItems(p).forEach(i=>{if(i.orderId===o.id){i.sold=false;i.orderId=''}});syncStock(p)}}}
- o.status=ns;o.history.push({status:ns,at:now});notify('status',`คำสั่งซื้อ ${o.no} เปลี่ยนสถานะเป็น "${ST[ns][0]}"`,o.userId)}
+ o.status=ns;o.history.push({status:ns,at:now});notify('status',msgText('status',{'เลขที่':o.no,'สถานะ':ST[ns][0]}),o.userId)}
 
 /* ---------- Seed data ---------- */
 function seed(){
@@ -924,9 +934,9 @@ function orderDetailHtml(o,admin){const u=userOf(o.userId),p=prodOf(o.productId)
 /* ===================================================================
    ADMIN VIEWS
    =================================================================== */
-const ADM=[['dashboard','','ภาพรวมระบบ'],['products','','จัดการสินค้า'],['accounts','','จัดการบัญชี/จอ'],['categories','','จัดการหมวดหมู่'],['orders','','ประวัติการซื้อสินค้า'],['members','','สมาชิกและตัวแทน'],['appearance','','ปรับแต่งหน้าตาเว็บไซต์'],['notify','','ระบบแจ้งเตือน'],['shopacc','','ตั้งค่าบัญชีร้านค้า']];
+const ADM=[['dashboard','','ภาพรวมระบบ'],['products','','จัดการสินค้า'],['accounts','','จัดการบัญชี/จอ'],['categories','','จัดการหมวดหมู่'],['orders','','ประวัติการซื้อสินค้า'],['members','','สมาชิกและตัวแทน'],['appearance','','ปรับแต่งหน้าตาเว็บไซต์'],['notify','','ระบบแจ้งเตือน'],['notimsg','','ข้อความแจ้งเตือน'],['shopacc','','ตั้งค่าบัญชีร้านค้า']];
 function adminLayout(sec){if(sec==='finance')sec='shopacc';const s=db.settings;const cur=ADM.find(a=>a.length&&a[0]===sec)||ADM[0];
- let body;switch(cur[0]){case 'dashboard':body=aDashboard();break;case 'products':body=aProducts();break;case 'accounts':body=aAccounts();break;case 'categories':body=aCategories();break;case 'orders':body=aOrders();break;case 'members':body=aMembers();break;case 'appearance':body=aAppearance();break;case 'notify':body=aNotify();break;case 'shopacc':body=aFinance()+'<div style="height:16px"></div>'+aShopAccount();break;case 'settings':body=aSettings();break}
+ let body;switch(cur[0]){case 'dashboard':body=aDashboard();break;case 'products':body=aProducts();break;case 'accounts':body=aAccounts();break;case 'categories':body=aCategories();break;case 'orders':body=aOrders();break;case 'members':body=aMembers();break;case 'appearance':body=aAppearance();break;case 'notify':body=aNotify();break;case 'notimsg':body=aNotifyMsgs();break;case 'shopacc':body=aFinance()+'<div style="height:16px"></div>'+aShopAccount();break;case 'settings':body=aSettings();break}
  return `<div class="adm"><aside class="side ${ui.side?'open':''}"><a class="brand" href="#/admin">${s.logo?`<img src="${s.logo}" alt="">`:''}<b>${esc(s.storeName)}</b></a>
  ${ADM.map(a=>`<a href="#/admin/${a[0]}" class="${a[0]===cur[0]?'on':''}">${a[1]} ${a[2]}</a>`).join('')}<hr style="border:0;border-top:1px solid var(--line)"><a href="#/">ดูหน้าร้าน</a></aside>
  <div class="amain"><div class="atop"><button class="btn ghost sm mob" data-act="toggleSide">☰</button><h2 class="atitle">${cur[1]} ${cur[2]}</h2><span class="grow"></span>${bellBtn()}<span class="muted aname">${esc(me.name)}</span><a class="btn sm" href="#/">หน้าร้าน</a><button class="btn sm ghost" data-act="logout">ออกจากระบบ</button></div><div class="abody">${body}</div></div></div>`}
@@ -1080,9 +1090,18 @@ async function extSend(ch,c,text){const ctl=new AbortController(),tm=setTimeout(
   if(ch==='dc'){res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:String(text).slice(0,1900),username:(db.settings&&db.settings.storeName)||'MyShop'}),signal:ctl.signal});return res.ok?{ok:true}:{ok:false,msg:'Discord ตอบกลับ '+res.status}}
  }catch(e){return{ok:false,msg:e.name==='AbortError'?'หมดเวลา ไม่มีการตอบกลับ':'เชื่อมต่อไม่ได้ (อาจติด CORS หรือเครือข่าย)'}}finally{clearTimeout(tm)}}
 function extPush(text){const e=(typeof db!=='undefined'&&db.ext)||{},msg=((db.settings&&db.settings.storeName)||'MyShop')+'\n'+text;['tg','dc'].forEach(ch=>{const c=e[ch];if(c&&c.enabled)setTimeout(()=>{extSend(ch,c,msg)},0)})}
-function notiTplCard(){const t=(db.notifyTpl&&db.notifyTpl.restock)||RESTOCK_TPL;return `<div class="card" style="margin-top:18px"><h3>ข้อความแจ้งลูกค้าเมื่อเพิ่มสต๊อก</h3><p class="muted">พิมพ์ข้อความเองได้ และแทรกตัวแปรได้ 3 ตัว: <b>{สินค้า}</b> ชื่อสินค้า, <b>{จำนวน}</b> จำนวนที่เพิ่ม, <b>{คงเหลือ}</b> จำนวนพร้อมส่งทั้งหมด</p><form data-form="notiTpl" class="fgrid" style="grid-template-columns:1fr"><label>ข้อความ<textarea name="restock" rows="3" maxlength="200" required>${esc(t)}</textarea></label><div class="muted" style="font-size:.9em">ตัวอย่าง: ${esc(restockText({'สินค้า':'Netflix 1 เดือน','จำนวน':5,'คงเหลือ':8}))}</div><div class="row" style="gap:8px"><button class="btn primary">บันทึกข้อความ</button><button type="button" class="btn" data-act="notiTplReset">คืนค่าเริ่มต้น</button></div></form></div>`}
+function aNotifyMsgs(){const cur=db.notifyMsgs||{};
+ return `<div style="max-width:760px"><div class="card"><h3>ข้อความแจ้งเตือน</h3><p class="muted">แก้ข้อความที่ระบบส่งหาลูกค้าและแอดมินได้ทั้งหมด ข้อความเดียวกันใช้ทั้งที่กระดิ่งและตอนเด้งบนมือถือ ใส่ตัวแปรในปีกกาได้ เช่น <b>{เลขที่}</b> ระบบจะแทนด้วยค่าจริงตอนส่ง (ตัวแปรที่ใช้ได้ของแต่ละข้อความอยู่ใต้ช่อง) ข้อความที่แก้มีผลกับการแจ้งเตือนครั้งถัดไป</p>
+ <form data-form="notiMsgs" class="fgrid" style="grid-template-columns:1fr">
+ <label>หัวข้อของแจ้งเตือนบนมือถือ (เว้นว่าง = ใช้ชื่อร้าน)<input name="pushTitle" maxlength="60" value="${esc(cur.pushTitle||'')}" placeholder="${esc((db.settings&&db.settings.storeName)||'MyShop')}"></label>
+ ${MSGS.map(m=>`<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><div class="row between"><b>${esc(m.name)}</b>${badge('ส่งถึง: '+m.to,m.to==='แอดมิน'?'err':'info')}</div>
+ <textarea name="m_${m.id}" rows="2" maxlength="200" required style="margin-top:8px;width:100%">${esc(msgTpl(m.id))}</textarea>
+ <small class="muted" style="display:block;margin-top:6px">ตัวแปร: ${Object.keys(m.sample).map(k=>'<b>{'+esc(k)+'}</b>').join(' ')}</small>
+ <small class="muted" style="display:block">ตัวอย่างที่บันทึกไว้: ${esc(msgText(m.id,m.sample))}</small>
+ <button type="button" class="btn sm" style="margin-top:6px" data-act="notiMsgReset" data-id="${m.id}">คืนค่าเริ่มต้น</button></div>`).join('')}
+ <button class="btn primary">บันทึกข้อความทั้งหมด</button></form></div></div>`}
 function aNotify(){const E=Object.assign({tg:{},dc:{}},db.ext||{});
- return `<div style="max-width:760px"><div class="card" ><h3>ตั้งค่าการแจ้งเตือน</h3><p class="muted">เปิด/ปิดการแจ้งเตือนแต่ละประเภท (แสดงที่ไอคอนกระฆังด้านบน)</p>${NOTI.map(n=>`<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${n[1]}</span>${sw('notiToggle',n[0],db.notify[n[0]]!==false)}</div>`).join('')}</div>${notiTplCard()}${pushCard('admin')}<div class="card" style="margin-top:18px"><h3>แจ้งเตือนภายนอก (Telegram / Discord)</h3><p class="muted">ส่งข้อความหาแอดมินเมื่อมีเติมเงิน คำสั่งซื้อใหม่ หรือการชำระเงิน ตามประเภทที่เปิดไว้ด้านบน</p>
+ return `<div style="max-width:760px"><div class="card" ><h3>ตั้งค่าการแจ้งเตือน</h3><p class="muted">เปิด/ปิดการแจ้งเตือนแต่ละประเภท (แสดงที่ไอคอนกระฆังด้านบน)</p>${NOTI.map(n=>`<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${n[1]}</span>${sw('notiToggle',n[0],db.notify[n[0]]!==false)}</div>`).join('')}</div>${pushCard('admin')}<div class="card" style="margin-top:18px"><h3>แจ้งเตือนภายนอก (Telegram / Discord)</h3><p class="muted">ส่งข้อความหาแอดมินเมื่อมีเติมเงิน คำสั่งซื้อใหม่ หรือการชำระเงิน ตามประเภทที่เปิดไว้ด้านบน</p>
  <form data-form="ext" class="fgrid" style="grid-template-columns:1fr">
  <div style="border:1px solid var(--line);border-radius:12px;padding:12px"><label class="chk"><input type="checkbox" name="tgOn" ${E.tg.enabled?'checked':''}> <b>Telegram</b></label><label>Bot Token<input name="tgToken" type="password" class="extsec" autocomplete="new-password" placeholder="${E.tg.token?'บันทึกไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)':'123456:ABC-DEF...'}" value=""></label><label>Chat ID<input name="tgChat" autocomplete="off" placeholder="เช่น 123456789 หรือ -100xxxxxxxxxx" value="${esc(E.tg.chatId||'')}"></label><p class="muted" style="font-size:.82em;margin:4px 0">สร้างบอทที่ @BotFather เพื่อรับ Token แล้วกด Start ที่บอทของคุณก่อน (หรือเพิ่มบอทเข้ากลุ่ม) จากนั้นดู Chat ID ได้จาก @userinfobot หรือ @RawDataBot</p><button type="button" class="btn sm" data-act="extTest" data-ch="tg">ทดสอบส่ง Telegram</button></div>
  <div style="border:1px solid var(--line);border-radius:12px;padding:12px"><label class="chk"><input type="checkbox" name="dcOn" ${E.dc.enabled?'checked':''}> <b>Discord</b></label><label>Webhook URL<input name="dcUrl" type="password" class="extsec" autocomplete="new-password" placeholder="${E.dc.url?'บันทึกไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)':'https://discord.com/api/webhooks/...'}" value=""></label><p class="muted" style="font-size:.82em;margin:4px 0">ใน Discord: ตั้งค่าช่อง → การเชื่อมต่อ (Integrations) → Webhooks → สร้าง Webhook ใหม่ → คัดลอก URL</p><button type="button" class="btn sm" data-act="extTest" data-ch="dc">ทดสอบส่ง Discord</button></div>
@@ -1144,7 +1163,7 @@ const acts={
  orderView(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(o&&o.type==='stock'&&o.items&&o.items.length&&o.status!=='cancelled')receiptModal(o);else if(o)openModal(orderDetailHtml(o,false)+`<div class="row end" style="margin-top:14px"><button class="btn" data-act="closeModal">ปิด</button></div>`)},
  imgClear(el){const k=el.dataset.key;imgState[k]='';const pv=$('#prev-'+k);if(pv)pv.textContent='ยังไม่ได้เลือกรูป';const m=$('#meta-'+k);if(m)m.textContent='ลบรูปแล้ว • กดบันทึกเพื่อยืนยัน';if(imgHooks[k])imgHooks[k]('')},
  openBell(){openBell()},
- notiTplReset:A(()=>{if(commit(()=>{delete db.notifyTpl}))toast('คืนค่าเริ่มต้นแล้ว','ok');render()}),
+ notiMsgReset:A(el=>{const f=el.closest('form'),m=MSGS.find(x=>x.id===el.dataset.id);if(f&&m)f['m_'+m.id].value=m.def}),
  notifGo(el){closeModal();location.hash=el.dataset.href},
  notifRead(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs.forEach(n=>{if(to.includes(n.to))n.read=true;else if(n.to==='all'&&me.role!=='admin'){const r=n.readBy=n.readBy||[];if(!r.includes(me.id))r.push(me.id)}})});closeModal();render()},
  notifClear(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs=db.notifs.filter(n=>!to.includes(n.to));if(me.role!=='admin')db.notifs.forEach(n=>{if(n.to==='all'){const h=n.hidden=n.hidden||[];if(!h.includes(me.id))h.push(me.id)}})});closeModal();render()},
@@ -1292,7 +1311,7 @@ function buyModal(){const p=prodOf(ui.buy.pid);if(!p)return closeModal();const u
 function purchase(){if(purchasing)return;purchasing=true;try{const u=curUser();if(!u){toast('เข้าสู่ระบบก่อนนะคะ','err');return}const b=ui.buy;if(!b)return;
  let order=null;const ok=commit(()=>{const uu=userOf(u.id),p=prodOf(b.pid);if(!p||!p.active)throw new Error('สินค้านี้ไม่พร้อมจำหน่าย');if(!Number.isInteger(b.qty)||b.qty<1)throw new Error('จำนวนไม่ถูกต้อง');
   const opt=optOf(p,b.opt);if(p.options&&p.options.length&&!opt)throw new Error('กรุณาเลือกตัวเลือกสินค้า');const pr=priceFor(p,uu,opt);if(uu.balance<r2(pr.price*b.qty))throw new Error('ยอดเงินในกระเป๋าไม่เพียงพอ กรุณาเติมเงิน');
-  order=createOrder(uu,p,b.qty,undefined,opt);notify('order',`คำสั่งซื้อใหม่ ${order.no}: ${order.name} ×${b.qty} จาก ${uu.name}`,'admin');notify('payment',`ชำระเงิน ${money(order.total)} สำหรับ ${order.no} สำเร็จ`,uu.id);notify('payment',`ได้รับชำระ ${money(order.total)} จาก ${uu.name} (${order.no})`,'admin')});
+  order=createOrder(uu,p,b.qty,undefined,opt);notify('order',msgText('orderAdmin',{'เลขที่':order.no,'สินค้า':order.name,'จำนวน':b.qty,'ลูกค้า':uu.name}),'admin');notify('payment',msgText('payCust',{'จำนวนเงิน':money(order.total),'เลขที่':order.no}),uu.id);notify('payment',msgText('payAdmin',{'จำนวนเงิน':money(order.total),'ลูกค้า':uu.name,'เลขที่':order.no}),'admin')});
  if(ok){closeModal();ui.buy=null;toast(`สั่งซื้อสำเร็จ เลขที่ ${order.no}`,'ok');if(order.type==='stock'){render();receiptModal(order)}else nav('orders')}else{buyModal()}}finally{purchasing=false}}
 
 /* ---------- Slip verification (API) ---------- */
@@ -1318,7 +1337,7 @@ async function testApi(){const f=$('#apiform');if(!f)return;const url=f.url.valu
 
 /* ---------- Form handlers ---------- */
 const forms={
- notiTpl(f){const t=f.restock.value.trim();if(!t)return toast('ใส่ข้อความก่อนนะคะ','err');if(commit(()=>{db.notifyTpl=Object.assign(db.notifyTpl||{},{restock:t})}))toast('บันทึกข้อความแล้ว','ok');render()},
+ notiMsgs(f){if(commit(()=>{const o={};MSGS.forEach(m=>{const t=f['m_'+m.id].value.trim();if(t&&t!==m.def)o[m.id]=t});const pt=f.pushTitle.value.trim();if(pt)o.pushTitle=pt;db.notifyMsgs=o}))toast('บันทึกข้อความแจ้งเตือนแล้ว','ok');render()},
  stockEdit(f){const id=f.dataset.id,iid=f.dataset.i,l=parseItems(f.text.value);if(!l.length)return toast('กรอกข้อมูลสินค้าก่อนนะคะ','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);const k=ar.findIndex(x=>x.id===iid);if(k<0||ar[k].sold)throw new Error('แก้ไขชิ้นที่ขายแล้วไม่ได้');ar[k].text=l[0];ar.splice(k+1,0,...l.slice(1).map(t=>({id:uid(),text:t,sold:false,orderId:''})));syncStock(p)}))toast(l.length>1?'บันทึกแล้ว และแยกเพิ่มอีก '+(l.length-1)+' ชิ้น':'แก้ไขรายการสต๊อกแล้ว','ok');render();openStock(id,'',f.dataset.o)},
  stockAdd(f){const id=f.dataset.id,l=parseItems(f.text.value);if(!l.length)return toast('กรอกข้อมูลสินค้าก่อนนะคะ','err');let nw=0;if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o),snap=stockSnap(p);l.forEach(t=>ar.push({id:uid(),text:t,sold:false,orderId:''}));syncStock(p);nw=restockNotify(p,snap,f.quiet&&f.quiet.checked)}))toast('เพิ่มสต๊อก '+l.length+' ชิ้นแล้ว'+(nw?' • แจ้งเตือนลูกค้าแล้ว':''),'ok');render();openStock(id,'',f.dataset.o)},
  hsearch(f){ui.shop.q=f.q.value.trim();ui.shop.cat='';ui.shop.type='';f.reset();ui.search=false;f.hidden=true;ui.shopIntent=true;nav('products')},
@@ -1349,7 +1368,7 @@ const forms={
   if(!commit(()=>{const t=newTopup(userOf(me.id),amount,bank,slip,hash,new Date().toISOString());id=t.id})){btn.disabled=false;btn.textContent='ส่งสลิปเพื่อเติมเงิน';return}
   const v=await verifySlip(db.topups.find(x=>x.id===id));
   commit(()=>{const x=db.topups.find(q=>q.id===id);if(v.amount>0)x.amount=r2(v.amount);x.apiMsg=v.msg;x.method='api';
-   if(v.state==='ok')approveTopup(id,'API');else if(v.state==='invalid'){x.status='rejected';x.note=v.msg;x.reviewedAt=new Date().toISOString();x.reviewedBy='API';notify('topup',`รายการเติมเงิน ${x.no} ไม่ผ่านการตรวจสอบ: ${v.msg}`,x.userId)}});
+   if(v.state==='ok')approveTopup(id,'API');else if(v.state==='invalid'){x.status='rejected';x.note=v.msg;x.reviewedAt=new Date().toISOString();x.reviewedBy='API';notify('topup',msgText('topupFail',{'เลขที่':x.no,'สาเหตุ':v.msg}),x.userId)}});
   const x=db.topups.find(q=>q.id===id);
   if(x&&x.status==='approved')toast('เติมเงิน '+money(x.amount)+' สำเร็จ ยอดเงินถูกเพิ่มเข้ากระเป๋าแล้ว','ok');else if(x&&x.status==='rejected')toast('สลิปยังไม่ผ่านการตรวจสอบ: '+x.note,'err');
   render()},
@@ -1396,7 +1415,7 @@ const forms={
  api(f){const url=f.url.value.trim();if(url&&!/^https?:\/\//i.test(url))return toast('API URL ต้องขึ้นต้นด้วย http:// หรือ https://','err');
   if(commit(()=>{db.api={...db.api,enabled:f.enabled.checked,url,key:f.key.value.trim()||(db.api&&db.api.key)||'',secret:f.secret.value.trim()||(db.api&&db.api.secret)||'',status:'none',statusAt:null,statusMsg:'บันทึกแล้ว ยังไม่ได้ทดสอบการเชื่อมต่อ'}})){toast('บันทึกการตั้งค่า API เรียบร้อย','ok');render()}}
 };
-const ADMIN_FORMS=new Set(['notiTpl','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext']);
+const ADMIN_FORMS=new Set(['notiMsgs','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext']);
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const h=forms[f.dataset.form];if(!h)return;
  if(ADMIN_FORMS.has(f.dataset.form)&&!isAdmin())return toast('ส่วนนี้ยังเข้าไม่ได้นะคะ','err');
  try{await h(f)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด: '+(err.message||err),'err')}});
@@ -1416,7 +1435,7 @@ var pushFx={
   const r=await fetch(SB_URL+'/rest/v1/push_subs',{method:'POST',headers:this.h({Prefer:'return=minimal'}),body:JSON.stringify({endpoint:j.endpoint,who:w,p256dh:j.keys.p256dh,auth:j.keys.auth})});
   if(!r.ok&&r.status!==409)throw new Error('บันทึกอุปกรณ์ไม่สำเร็จ ('+r.status+') '+(await r.text().catch(()=>'')).slice(0,120));try{localStorage.setItem('myshop_push_'+w,'1')}catch(e){}},
  async off(w){try{localStorage.removeItem('myshop_push_'+w)}catch(e){}try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();try{await fetch(SB_URL+'/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(ep),{method:'DELETE',headers:this.h({Prefer:'return=minimal'})})}catch(e){}}}catch(e){}},
- async q(text,to,link){if(!to||!this.ok())return false;try{const r=await fetch(SB_URL+'/rest/v1/notif_queue',{method:'POST',keepalive:true,headers:this.h({Prefer:'return=minimal'}),body:JSON.stringify({target:to==='admin'?'admin':String(to),title:(db.settings&&db.settings.storeName)||'MyShop',body:String(text).slice(0,300),url:location.href.split('#')[0]+(link||'')})});if(!r.ok)console.warn('push queue',r.status);return r.ok}catch(e){return false}}
+ async q(text,to,link){if(!to||!this.ok())return false;try{const r=await fetch(SB_URL+'/rest/v1/notif_queue',{method:'POST',keepalive:true,headers:this.h({Prefer:'return=minimal'}),body:JSON.stringify({target:to==='admin'?'admin':String(to),title:(db.notifyMsgs&&String(db.notifyMsgs.pushTitle||'').trim())||(db.settings&&db.settings.storeName)||'MyShop',body:String(text).slice(0,300),url:location.href.split('#')[0]+(link||'')})});if(!r.ok)console.warn('push queue',r.status);return r.ok}catch(e){return false}}
 };
 function pushCard(w){const on=pushFx.flag(w);return `<div class="card" style="margin-top:18px;max-width:760px"><h3>แจ้งเตือนบนอุปกรณ์นี้ (Web Push)</h3><p class="muted">เด้งเตือนบนมือถือ/คอมเหมือนแอป แม้ปิดหน้าเว็บอยู่ (iPhone ต้องกด "เพิ่มลงหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน)</p>${pushFx.ok()?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ${on?'':'primary'}" data-act="${on?'pushOff':'pushOn'}" data-who="${esc(w)}">${on?'ปิดแจ้งเตือนบนอุปกรณ์นี้':'เปิดแจ้งเตือนบนอุปกรณ์นี้'}</button>${on?`<button class="btn" data-act="pushTest" data-who="${esc(w)}">ส่งทดสอบ</button>`:''}</div>`:'<p class="muted">ยังใช้งานไม่ได้ในเบราว์เซอร์นี้ หรือยังไม่ได้ตั้งค่า VAPID Key</p>'}</div>`}
 if(pushFx.ok())navigator.serviceWorker.register('sw.js').catch(()=>{});
