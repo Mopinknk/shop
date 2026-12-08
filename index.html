@@ -275,7 +275,12 @@ td.num,th.num{text-align:right}
 .hstats .card{position:relative;overflow:hidden;padding:14px 16px}
 .hstats .card b{display:block;font-size:2em;line-height:1.1;color:var(--primary)}
 .hstats .card small{font-size:.5em;color:var(--text);font-weight:500}
-.hstats .card .ic{position:absolute;right:-6px;bottom:-12px;font-size:4.2em;opacity:.14}
+.hstats .card{display:flex;align-items:center;gap:12px}
+.hstats .card .ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,transparent)}
+.hstats .card .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hstats .card .hst{min-width:0}
+.hstats .card .hst .muted{display:block}
+@media(max-width:700px){.hstats .card{gap:8px;padding:12px}.hstats .card .ic{width:38px;height:38px;border-radius:12px}.hstats .card .ic svg{width:20px;height:20px}}
 @media(max-width:700px){.shortcuts,.hstats{grid-template-columns:repeat(2,1fr)}}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .stats .card{padding:10px 14px}
@@ -845,8 +850,8 @@ function shortcutsHtml(){const l=db.shortcuts.filter(x=>x.active).sort(byOrder);
  const ext=!u.startsWith('#/');return `<a class="sc" href="${esc(u)}" title="${esc(x.title)}" aria-label="${esc(x.title)}"${ext?' target="_blank" rel="noopener noreferrer"':''}>${inner}</a>`}).join('')}</div>`}
 function homeStatsHtml(){const vis=visibleProducts(),sold=soldMap();
  const users=db.users.filter(u=>u.role!=='admin').length,stock=vis.filter(p=>p.type==='stock').reduce((a,p)=>a+allItems(p).filter(i=>!i.sold).length,0),soldAll=Object.values(sold).reduce((a,b)=>a+b,0);
- const c=[['','ผู้ใช้ทั้งหมด',users,'คน'],['','สินค้าทั้งหมด',vis.length,'ชิ้น'],['','สต๊อกทั้งหมด',stock,'ชิ้น'],['','ขายแล้วทั้งหมด',soldAll,'ชิ้น']];
- return `<div class="hstats">${c.map(x=>`<div class="card"><span class="muted">${x[1]}</span><b>${x[2].toLocaleString('th-TH')} <small>${x[3]}</small></b><span class="ic">${x[0]}</span></div>`).join('')}</div>`}
+ const c=[[sico('users'),'ผู้ใช้ทั้งหมด',users,'คน'],[sico('bag'),'สินค้าทั้งหมด',vis.length,'ชิ้น'],[sico('box'),'สต๊อกทั้งหมด',stock,'ชิ้น'],[sico('check'),'ขายแล้วทั้งหมด',soldAll,'ชิ้น']];
+ return `<div class="hstats">${c.map(x=>`<div class="card"><span class="ic">${x[0]}</span><span class="hst"><span class="muted">${x[1]}</span><b>${x[2].toLocaleString('th-TH')} <small>${x[3]}</small></b></span></div>`).join('')}</div>`}
 function heroHtml(){const bs=db.banners.filter(b=>b.active).sort(byOrder);
  if(!bs.length)return `<div class="hero full ph"><div><h2>ยินดีต้อนรับสู่ ${esc(db.settings.storeName)}</h2><p>เลือกซื้อสินค้าได้เลย</p></div></div>`;
  return `<div class="hero full" id="hero" data-n="${bs.length}">${bs.map((b,i)=>`<div class="slide ${i?'':'on'}">${b.image?`<img src="${b.image}" alt="${esc(b.title)}">`:''}<div class="cap"><h2>${esc(b.title)}</h2><p>${esc(b.subtitle)}</p><div class="hbtn"><a class="btn" href="#/${me?'account':'login'}">${me?'จัดการบัญชี':'เข้าสู่ระบบ'}</a><a class="btn primary" href="#/products">สินค้าทั้งหมด</a></div></div></div>`).join('')}
