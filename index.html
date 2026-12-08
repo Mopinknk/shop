@@ -281,6 +281,12 @@ td.num,th.num{text-align:right}
 .stats .card{padding:10px 14px}
 .stat{display:block}
 .stat .ic:empty{display:none}
+.stat.sx{display:flex;align-items:center;gap:14px;padding:14px 16px!important}
+.stat.sx .ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,transparent)}
+.stat.sx .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.stat.sx .sxt{min-width:0}
+.stat.sx .sxt .muted{display:block}
+.stat.sx.warn .ic{color:var(--secondary);background:color-mix(in srgb,var(--secondary) 16%,transparent)}
 .stat{font-size:.88em}
 .stat b{display:block;font-size:1.2em;font-weight:var(--hw);margin-top:2px}
 a.stat:hover{border-color:var(--primary)}
@@ -956,9 +962,20 @@ function barChart(data,color){const W=960,H=230,pl=52,pb=28,pt=12,pr=8,max=Math.
  for(let i=0;i<=4;i++){const y=pt+ih-ih*i/4;s+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end" font-size="10" fill="var(--muted)">${sh(nm*i/4)}</text>`}
  data.forEach((d,i)=>{const h=ih*d.value/nm,x=pl+i*bw+bw*0.15;s+=`<rect x="${x.toFixed(1)}" y="${(pt+ih-h).toFixed(1)}" width="${(bw*0.7).toFixed(1)}" height="${Math.max(h,0).toFixed(1)}" rx="2" fill="${color}"><title>${esc(d.label)}: ${money(d.value)}</title></rect>`;if(i%step===0)s+=`<text x="${(x+bw*0.35).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(d.label)}</text>`});
  return s+'</svg>'}
+const SICO={
+ users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.2"/><path d="M18 14.3a5 5 0 0 1 3 4.7v1"/>',
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+ bag:'<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+ coins:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+ wallet:'<path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1.2"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+ trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>'
+};
+const sico=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SICO[n]||''}</svg>`;
 function aDashboard(){const members=db.users.filter(u=>u.role!=='admin'),agents=db.users.filter(u=>u.role==='agent'),valid=db.orders.filter(o=>o.status!=='cancelled');
  const pendT=db.topups.filter(t=>t.status==='pending'),pendO=db.orders.filter(o=>o.status==='pending'||o.status==='po_wait');
- const cards=[['','สมาชิกทั้งหมด',members.length,'members'],['','จำนวนสต๊อกทั้งหมด',sum(db.products.filter(p=>p.type==='stock'),'stock')+' ชิ้น','products'],['','คำสั่งซื้อทั้งหมด',db.orders.length,'orders'],['','ยอดขายรวม',money(sum(valid,'total')),'orders'],['','ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount')),'finance'],['','คำสั่งซื้อรอดำเนินการ',pendO.length,'orders']];
+ const cards=[[sico('users'),'สมาชิกทั้งหมด',members.length,'members'],[sico('box'),'จำนวนสต๊อกทั้งหมด',sum(db.products.filter(p=>p.type==='stock'),'stock')+' ชิ้น','products'],[sico('bag'),'คำสั่งซื้อทั้งหมด',db.orders.length,'orders'],[sico('trend'),'ยอดขายรวม',money(sum(valid,'total')),'orders'],[sico('wallet'),'ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount')),'finance'],[sico('clock'),'คำสั่งซื้อรอดำเนินการ',pendO.length,'orders','warn']];
  const n=ui.a.dayRange,days=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(dayKey(d.toISOString()))}
  const m={};days.forEach(k=>m[k]=0);const src=ui.a.metric==='sales'?valid.map(o=>({at:o.createdAt,v:o.total})):db.topups.filter(t=>t.status==='approved').map(t=>({at:t.createdAt,v:t.amount}));
  src.forEach(x=>{const k=dayKey(x.at);if(k in m)m[k]+=x.v});
@@ -967,7 +984,7 @@ function aDashboard(){const members=db.users.filter(u=>u.role!=='admin'),agents=
  const today=valid.filter(o=>dayKey(o.createdAt)===dayKey(new Date().toISOString()));
  const periods=[['วันนี้',sum(today,'total'),today.length],['7 วันล่าสุด',...per(7)],['30 วันล่าสุด',...per(30)],['ทั้งหมด',sum(valid,'total'),valid.length]];
  const agg={};valid.forEach(o=>{const a=agg[o.productId]||(agg[o.productId]={name:o.name,qty:0,total:0});a.qty+=o.qty;a.total+=o.total});const top=Object.values(agg).sort((a,b)=>b.qty-a.qty).slice(0,6);
- return `<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${cards.map(c=>`<a class="card stat" href="#/admin/${c[3]}"><span class="ic">${c[0]}</span><span class="muted">${c[1]}</span><b>${c[2]}</b></a>`).join('')}</div>
+ return `<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${cards.map(c=>`<a class="card stat sx ${c[4]||''}" href="#/admin/${c[3]}"><span class="ic">${c[0]}</span><span class="sxt"><span class="muted">${c[1]}</span><b>${c[2]}</b></span></a>`).join('')}</div>
  <div class="card"><div class="row between"><h3 style="margin:0">กราฟ${ui.a.metric==='sales'?'ยอดขาย':'ยอดเติมเงิน'}รายวัน</h3><div class="row"><div class="tabs" style="margin:0">${[['sales','ยอดขาย'],['topup','ยอดเติมเงิน']].map(t=>`<button class="${ui.a.metric===t[0]?'on':''}" data-act="dashSet" data-k="metric" data-v="${t[0]}">${t[1]}</button>`).join('')}</div><div class="tabs" style="margin:0">${[7,30,90].map(t=>`<button class="${ui.a.dayRange===t?'on':''}" data-act="dashSet" data-k="dayRange" data-v="${t}">${t} วัน</button>`).join('')}</div></div></div>${barChart(data,ui.a.metric==='sales'?'var(--primary)':'var(--secondary)')}<p class="muted">รวมในช่วงนี้: <b>${money(sum(data,'value'))}</b></p></div>
  <div class="stats" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${periods.map(p=>`<div class="card stat"><span class="muted">ยอดขาย ${p[0]}</span><b style="display:block;font-size:1.15em">${money(p[1])}</b><small class="muted">${p[2]} คำสั่งซื้อ</small></div>`).join('')}</div>
  <div class="two"><div class="card"><h3>สินค้าขายดี</h3>${top.length?`<div class="tw"><table><thead><tr><th>สินค้า</th><th class="num">จำนวน</th><th class="num">ยอดขาย</th></tr></thead><tbody>${top.map(t=>`<tr><td>${esc(t.name)}</td><td class="num">${t.qty}</td><td class="num">${money(t.total)}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีข้อมูล')}</div>
@@ -1051,12 +1068,12 @@ function reportHtml(){const valid=db.orders.filter(o=>o.status!=='cancelled'),ok
  const tbl=(title,rows,lim)=>`<h4 style="margin-top:14px">${title}</h4>${rows.length?`<div class="tw"><table><thead><tr><th>ช่วงเวลา</th><th class="num">ยอดขาย</th><th class="num">คำสั่งซื้อ</th><th class="num">ยอดเติมเงิน</th><th class="num">ครั้งที่เติม</th></tr></thead><tbody>${rows.slice(0,lim).map(r=>`<tr><td>${r[0]}</td><td class="num">${money(r[1].s)}</td><td class="num">${r[1].so}</td><td class="num">${money(r[1].t)}</td><td class="num">${r[1].to}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีข้อมูล')}`;
  return tbl('สรุปรายเดือน',agg(monthKey),12)+tbl('สรุปรายวัน (30 วันล่าสุดที่มีรายการ)',agg(dayKey),30)}
 function aFinance(){const f=ui.a,pend=db.topups.filter(t=>t.status==='pending').length;
- const stats=[['','ยอดเงินคงเหลือรวมในระบบ',money(sum(db.users,'balance'))],['','ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount'))],['','ยอดขายรวม',money(sum(db.orders.filter(o=>o.status!=='cancelled'),'total'))],['','รอตรวจสอบ',pend+' รายการ']];
+ const stats=[[sico('wallet'),'ยอดเงินคงเหลือรวมในระบบ',money(sum(db.users,'balance'))],[sico('coins'),'ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount'))],[sico('trend'),'ยอดขายรวม',money(sum(db.orders.filter(o=>o.status!=='cancelled'),'total'))],[sico('clock'),'รอตรวจสอบ',pend+' รายการ','warn']];
  const tabs=[['all','รายการเติมเงินทั้งหมด'],['tx','ประวัติเติมเงิน/ใช้จ่าย'],['report','สรุปรายงาน']];
  let body;if(f.finTab==='all')body=`<div class="toolbar"><input data-bind="a.topQ" data-list="topListAll" placeholder="ค้นหา เลขที่/สมาชิก..." value="${esc(f.topQ)}"><select data-bind="a.topStatus" data-list="topListAll"><option value="">ทุกสถานะ</option>${Object.keys(TOPST).map(s=>`<option value="${s}" ${f.topStatus===s?'selected':''}>${TOPST[s][0]}</option>`).join('')}</select></div><div id="topListAll">${topRows(false)}</div>`;
  else if(f.finTab==='tx')body=`<div class="toolbar"><input data-bind="a.txQ" data-list="txList" placeholder="ค้นหา สมาชิก/อ้างอิง..." value="${esc(f.txQ)}"><select data-bind="a.txType" data-list="txList"><option value="">ทุกประเภท</option>${Object.keys(TXT).map(s=>`<option value="${s}" ${f.txType===s?'selected':''}>${TXT[s]}</option>`).join('')}</select></div><div id="txList">${txRows()}</div>`;
  else body=reportHtml();
- return `<div class="stats">${stats.map(s=>`<div class="card stat"><span class="ic">${s[0]}</span><span class="muted">${s[1]}</span><b>${s[2]}</b></div>`).join('')}</div><div class="card"><div class="tabs">${tabs.map(t=>`<button class="${f.finTab===t[0]?'on':''}" data-act="finTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${body}</div>`}
+ return `<div class="stats">${stats.map(s=>`<div class="card stat sx ${s[3]||''}"><span class="ic">${s[0]}</span><span class="sxt"><span class="muted">${s[1]}</span><b>${s[2]}</b></span></div>`).join('')}</div><div class="card"><div class="tabs">${tabs.map(t=>`<button class="${f.finTab===t[0]?'on':''}" data-act="finTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${body}</div>`}
 function openTopupReview(id){const t=db.topups.find(x=>x.id===id);if(!t)return;
  const dup=t.slipHash&&db.topups.some(x=>x.id!==t.id&&x.slipHash===t.slipHash&&x.status!=='rejected');
  openModal(`<div class="row between"><h3 style="margin:0">รายการเติมเงิน ${esc(t.no)}</h3><button class="btn sm ghost" data-act="closeModal">✕</button></div>
