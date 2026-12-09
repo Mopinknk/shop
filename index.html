@@ -547,7 +547,7 @@ const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff
 const FONTS=['Prompt','Kanit','Sarabun','Noto Sans Thai','Mitr','Athiti','Itim','ระบบ (System)'];
 const FONT_W={Itim:'400'}; /* ฟอนต์ที่มีน้ำหนักเดียว ต้องขอเฉพาะน้ำหนักที่มี ไม่งั้น Google Fonts ตอบ error */
 const BANKS=['กสิกรไทย (KBANK)','ไทยพาณิชย์ (SCB)','กรุงเทพ (BBL)','กรุงไทย (KTB)','กรุงศรีอยุธยา (BAY)','ทหารไทยธนชาต (ttb)','ออมสิน (GSB)','ธ.ก.ส. (BAAC)','พร้อมเพย์ (PromptPay)'];
-const ROLES={admin:'ผู้ดูแลระบบ',member:'สมาชิก',agent:'ตัวแทนจำหน่าย'};
+const ROLES={admin:'ผู้ดูแลระบบ',staff:'ผู้ช่วยแอดมิน',member:'สมาชิก',agent:'ตัวแทนจำหน่าย'};
 const ST={pending:['รอดำเนินการ','warn'],processing:['กำลังเตรียมสินค้า','info'],po_wait:['รอสินค้าเข้า','warn'],po_arrived:['สินค้าเข้าแล้ว','info'],shipped:['จัดส่งแล้ว','info'],done:['สำเร็จ','ok'],cancelled:['ยกเลิก','err']};
 const FLOW={stock:['done','cancelled'],preorder:['po_wait','po_arrived','shipped','done','cancelled']};
 const TOPST={pending:['รอตรวจสอบ','warn'],approved:['อนุมัติแล้ว','ok'],rejected:['ปฏิเสธ','err']};
@@ -803,13 +803,23 @@ const catOf=id=>db.categories.find(c=>c.id===id);
 const prodOf=id=>db.products.find(p=>p.id===id);
 const userOf=id=>db.users.find(u=>u.id===id);
 const uname=id=>{const u=userOf(id);return u?u.name:'(ไม่พบสมาชิก)'};
-const isAdmin=()=>!!me&&me.role==='admin';
+const isOwner=()=>!!me&&me.role==='admin';
+const isStaff=()=>!!me&&me.role==='staff'&&me.status==='active';
+const isAdmin=()=>isOwner()||isStaff();
+/* ---------- สิทธิ์ผู้ช่วยแอดมิน (เจ้าของร้านตั้งได้เท่านั้น) ---------- */
+const PERM_SECS=[['dashboard','ภาพรวมระบบ'],['products','จัดการสินค้า'],['accounts','จัดการบัญชี/จอ'],['categories','จัดการหมวดหมู่'],['orders','ประวัติการซื้อสินค้า'],['members','สมาชิกและตัวแทน'],['appearance','ปรับแต่งหน้าตาเว็บไซต์'],['notify','ระบบแจ้งเตือน'],['notimsg','ข้อความแจ้งเตือน'],['shopacc','ตั้งค่าบัญชีร้านค้า']];
+const PERM_FLAGS=[['_balance','แก้ไข/ปรับยอดเงินสมาชิก'],['_refund','ยกเลิกคำสั่งซื้อและคืนเงิน'],['_delete','ลบข้อมูล (สินค้า สมาชิก หมวดหมู่ บัญชี ฯลฯ)']];
+const permOf=sec=>isOwner()?'edit':isStaff()?((me.perms||{})[sec]||''):'';
+const canView=sec=>!!permOf(sec);
+const canEdit=sec=>permOf(sec)==='edit';
+const hasFlag=k=>isOwner()||(isStaff()&&!!(me.perms||{})[k]);
+const curSec=()=>{const x=route()[1]||'dashboard';return x==='finance'?'shopacc':x};
 const catActive=id=>{const c=catOf(id);return !id||(c&&c.active)};
 const visibleProducts=()=>db.products.filter(p=>p.active&&catActive(p.categoryId)).sort(byOrder);
 function soldMap(){const m={};db.orders.filter(o=>o.status!=='cancelled').forEach(o=>{m[o.productId]=(m[o.productId]||0)+o.qty});return m}
 function curUser(){let id=null;try{id=localStorage.getItem(SES)}catch(e){}const u=id&&db.users.find(x=>x.id===id&&x.status==='active');if(id&&!u){try{localStorage.removeItem(SES)}catch(e){}}if(u&&u.role==='admin'&&!(u.sbAuth&&u.authId&&ADMIN_UIDS.includes(u.authId)&&sbAuth.cur&&sbAuth.cur.uid===u.authId))return null;return u||null}
 const nRead=n=>n.to==='all'?(n.readBy||[]).includes(me.id):n.read;
-function myNotifs(){if(!me)return[];const to=me.role==='admin'?['admin',me.id]:[me.id,'all'];return db.notifs.filter(n=>to.includes(n.to)&&!(n.hidden||[]).includes(me.id)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}
+function myNotifs(){if(!me)return[];const to=isAdmin()?['admin',me.id]:[me.id,'all'];return db.notifs.filter(n=>to.includes(n.to)&&!(n.hidden||[]).includes(me.id)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}
 
 /* ---------- Image picker + compression ---------- */
 function imgField(key,current,o){o=o||{};imgState[key]=current||'';
@@ -856,7 +866,7 @@ function userMenu(u){const ini=esc(Array.from(String(u.name||'?').trim())[0]||'?
  ${I('account','user','โปรไฟล์ของฉัน')}${I('account/settings','sliders','ตั้งค่าบัญชี / เปลี่ยนรหัสผ่าน')}<hr>
  ${I('account/items','gift','สินค้าที่ซื้อแล้ว')}${I('account/orders','receipt','ประวัติการสั่งซื้อ')}${I('account/topups','card','ประวัติการเติมเงิน')}${I('account/wallet','wallet','รายการเคลื่อนไหวของกระเป๋า')}<hr>
  <button class="uitem" data-act="openBell"><span>${IC.bell}</span>การแจ้งเตือน${n?`<em class="ucnt">${n>99?'99+':n}</em>`:''}</button>
- ${u.role==='admin'?I('admin','dash','แดชบอร์ดผู้ดูแล'):''}
+ ${(u.role==='admin'||u.role==='staff')?I('admin','dash','แดชบอร์ดผู้ดูแล'):''}
  <button class="uitem out" data-act="logout"><span>${IC.logout}</span>ออกจากระบบ</button></div></div>`}
 function contactList(){const s=db.settings||{},ok=v=>/^https?:\/\//i.test(v||'');return [['LINE','line',s.contactLine||s.contactLink],['Facebook','fb',s.contactFb],['Instagram','ig',s.contactIg]].filter(x=>ok(x[2]))}
 function openContact(){const l=contactList();if(!l.length)return;openModal(`<div class="row between"><h3 style="margin:0">ติดต่อเรา</h3><button class="btn ghost sm" data-act="closeModal" aria-label="ปิด">✕</button></div><p class="muted" style="margin:6px 0 0">เลือกช่องทางที่ต้องการทักแอดมิน</p>${l.map(x=>`<a class="cch ${x[1]}" href="${esc(x[2])}" target="_blank" rel="noopener noreferrer">${x[0]}</a>`).join('')}`);const o=$('#modalRoot .overlay'),m=$('#modalRoot .modal');if(o)o.style.alignItems='center';if(m)m.style.maxWidth='360px'}
@@ -884,7 +894,7 @@ function shortcutsHtml(){const l=db.shortcuts.filter(x=>x.active).sort(byOrder);
  if(!u)return `<div class="sc" title="${esc(x.title)}">${inner}</div>`;
  const ext=!u.startsWith('#/');return `<a class="sc" href="${esc(u)}" title="${esc(x.title)}" aria-label="${esc(x.title)}"${ext?' target="_blank" rel="noopener noreferrer"':''}>${inner}</a>`}).join('')}</div>`}
 function homeStatsHtml(){const vis=visibleProducts(),sold=soldMap();
- const users=db.users.filter(u=>u.role!=='admin').length,stock=vis.filter(p=>p.type==='stock').reduce((a,p)=>a+allItems(p).filter(i=>!i.sold).length,0),soldAll=Object.values(sold).reduce((a,b)=>a+b,0);
+ const users=db.users.filter(u=>u.role!=='admin'&&u.role!=='staff').length,stock=vis.filter(p=>p.type==='stock').reduce((a,p)=>a+allItems(p).filter(i=>!i.sold).length,0),soldAll=Object.values(sold).reduce((a,b)=>a+b,0);
  const c=[[sico('users'),'ผู้ใช้ทั้งหมด',users,'คน'],[sico('bag'),'สินค้าทั้งหมด',vis.length,'ชิ้น'],[sico('box'),'สต๊อกทั้งหมด',stock,'ชิ้น'],[sico('check'),'ขายแล้วทั้งหมด',soldAll,'ชิ้น']];
  return `<div class="hstats">${c.map(x=>`<div class="card"><span class="ic">${x[0]}</span><span class="hst"><span class="muted">${x[1]}</span><b>${x[2].toLocaleString('th-TH')} <small>${x[3]}</small></b></span></div>`).join('')}</div>`}
 function heroHtml(){const bs=db.banners.filter(b=>b.active).sort(byOrder);
@@ -992,11 +1002,14 @@ function orderDetailHtml(o,admin){const u=userOf(o.userId),p=prodOf(o.productId)
 /* ===================================================================
    ADMIN VIEWS
    =================================================================== */
-const ADM=[['dashboard','','ภาพรวมระบบ'],['products','','จัดการสินค้า'],['accounts','','จัดการบัญชี/จอ'],['categories','','จัดการหมวดหมู่'],['orders','','ประวัติการซื้อสินค้า'],['members','','สมาชิกและตัวแทน'],['appearance','','ปรับแต่งหน้าตาเว็บไซต์'],['notify','','ระบบแจ้งเตือน'],['notimsg','','ข้อความแจ้งเตือน'],['shopacc','','ตั้งค่าบัญชีร้านค้า']];
-function adminLayout(sec){if(sec==='finance')sec='shopacc';const s=db.settings;const cur=ADM.find(a=>a.length&&a[0]===sec)||ADM[0];
- let body;switch(cur[0]){case 'dashboard':body=aDashboard();break;case 'products':body=aProducts();break;case 'accounts':body=aAccounts();break;case 'categories':body=aCategories();break;case 'orders':body=aOrders();break;case 'members':body=aMembers();break;case 'appearance':body=aAppearance();break;case 'notify':body=aNotify();break;case 'notimsg':body=aNotifyMsgs();break;case 'shopacc':body=aFinance()+'<div style="height:16px"></div>'+aShopAccount();break;case 'settings':body=aSettings();break}
+const ADM=[['dashboard','','ภาพรวมระบบ'],['products','','จัดการสินค้า'],['accounts','','จัดการบัญชี/จอ'],['categories','','จัดการหมวดหมู่'],['orders','','ประวัติการซื้อสินค้า'],['members','','สมาชิกและตัวแทน'],['appearance','','ปรับแต่งหน้าตาเว็บไซต์'],['notify','','ระบบแจ้งเตือน'],['notimsg','','ข้อความแจ้งเตือน'],['shopacc','','ตั้งค่าบัญชีร้านค้า'],['staff','','ผู้ช่วยแอดมิน/สิทธิ์']];
+function adminLayout(sec){if(sec==='finance')sec='shopacc';const s=db.settings;const vis=ADM.filter(a=>a[0]==='staff'?isOwner():canView(a[0]));
+ if(!vis.length)return `<section class="container page">${empty('บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าใช้งานหลังบ้าน กรุณาติดต่อเจ้าของร้าน')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/">กลับหน้าร้าน</a></div></section>`;
+ const cur=vis.find(a=>a[0]===sec)||vis[0];
+ let body;switch(cur[0]){case 'dashboard':body=aDashboard();break;case 'products':body=aProducts();break;case 'accounts':body=aAccounts();break;case 'categories':body=aCategories();break;case 'orders':body=aOrders();break;case 'members':body=aMembers();break;case 'appearance':body=aAppearance();break;case 'notify':body=aNotify();break;case 'notimsg':body=aNotifyMsgs();break;case 'shopacc':body=aFinance()+'<div style="height:16px"></div>'+aShopAccount();break;case 'settings':body=aSettings();break;case 'staff':body=aStaff();break}
+ if(cur[0]!=='staff'&&!canEdit(cur[0]))body='<div class="card" style="margin-bottom:12px"><b>โหมดดูอย่างเดียว</b> <span class="muted">คุณไม่มีสิทธิ์แก้ไขในเมนูนี้</span></div>'+body;
  return `<div class="adm"><aside class="side ${ui.side?'open':''}"><a class="brand" href="#/admin">${s.logo?`<img src="${s.logo}" alt="">`:''}<b>${esc(s.storeName)}</b></a>
- ${ADM.map(a=>`<a href="#/admin/${a[0]}" class="${a[0]===cur[0]?'on':''}">${a[1]} ${a[2]}</a>`).join('')}<hr style="border:0;border-top:1px solid var(--line)"><a href="#/">ดูหน้าร้าน</a></aside>
+ ${vis.map(a=>`<a href="#/admin/${a[0]}" class="${a[0]===cur[0]?'on':''}">${a[1]} ${a[2]}</a>`).join('')}<hr style="border:0;border-top:1px solid var(--line)"><a href="#/">ดูหน้าร้าน</a></aside>
  <div class="amain"><div class="atop"><button class="btn ghost sm mob" data-act="toggleSide">☰</button><h2 class="atitle">${cur[1]} ${cur[2]}</h2><span class="grow"></span>${bellBtn()}<span class="muted aname">${esc(me.name)}</span><a class="btn sm" href="#/">หน้าร้าน</a><button class="btn sm ghost" data-act="logout">ออกจากระบบ</button></div><div class="abody">${body}</div></div></div>`}
 function niceMax(m){const p=Math.pow(10,Math.floor(Math.log10(m)));const f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
 function barChart(data,color){const W=960,H=230,pl=52,pb=28,pt=12,pr=8,max=Math.max(1,...data.map(d=>d.value)),nm=niceMax(max),iw=W-pl-pr,ih=H-pt-pb,bw=iw/data.length,step=Math.ceil(data.length/10);
@@ -1016,7 +1029,7 @@ const SICO={
  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>'
 };
 const sico=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SICO[n]||''}</svg>`;
-function aDashboard(){const members=db.users.filter(u=>u.role!=='admin'),agents=db.users.filter(u=>u.role==='agent'),valid=db.orders.filter(o=>o.status!=='cancelled');
+function aDashboard(){const members=db.users.filter(u=>u.role!=='admin'&&u.role!=='staff'),agents=db.users.filter(u=>u.role==='agent'),valid=db.orders.filter(o=>o.status!=='cancelled');
  const pendT=db.topups.filter(t=>t.status==='pending'),pendO=db.orders.filter(o=>o.status==='pending'||o.status==='po_wait');
  const cards=[[sico('users'),'สมาชิกทั้งหมด',members.length,'members'],[sico('box'),'จำนวนสต๊อกทั้งหมด',sum(db.products.filter(p=>p.type==='stock'),'stock')+' ชิ้น','products'],[sico('bag'),'คำสั่งซื้อทั้งหมด',db.orders.length,'orders'],[sico('trend'),'ยอดขายรวม',money(sum(valid,'total')),'orders'],[sico('wallet'),'ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount')),'finance'],[sico('clock'),'คำสั่งซื้อรอดำเนินการ',pendO.length,'orders','warn']];
  const n=ui.a.dayRange,days=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(dayKey(d.toISOString()))}
@@ -1081,14 +1094,14 @@ function aOrders(){const f=ui.a;const all=[...new Set([...FLOW.stock,...FLOW.pre
  return `<div class="card"><div class="toolbar"><input data-bind="a.ordQ" data-list="ordList" placeholder="ค้นหา เลขที่/สินค้า/สมาชิก..." value="${esc(f.ordQ)}"><select data-bind="a.ordType" data-list="ordList"><option value="">ทุกประเภท</option><option value="stock" ${f.ordType==='stock'?'selected':''}>พร้อมส่ง</option><option value="preorder" ${f.ordType==='preorder'?'selected':''}>พรีออเดอร์</option></select></div><div id="ordList">${ordRows()}</div></div>`}
 /* ---- Members ---- */
 function memRows(){const f=ui.a,q=f.memQ.trim().toLowerCase();
- const l=db.users.filter(u=>(!q||u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q)||(u.phone||'').includes(q))&&(!f.memRole||u.role===f.memRole)&&(!f.memStatus||u.status===f.memStatus)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+ const l=db.users.filter(u=>(!q||u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q)||(u.phone||'').includes(q))&&(!f.memRole||u.role===f.memRole)&&(!f.memStatus||u.status===f.memStatus)&&u.role!=='staff'&&(isOwner()||u.role!=='admin')).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
  if(!l.length)return empty('ไม่พบสมาชิก');
  return `<div class="tw"><table><thead><tr><th>ชื่อผู้ใช้งาน</th><th>อีเมล / โทร</th><th>ประเภทบัญชี</th><th class="num">ยอดเงิน</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(u=>`<tr><td><b>${esc(u.name)}</b><br><small class="muted">สมัคร ${fday(u.createdAt)}</small></td><td>${esc(u.email||'-')}<br><small class="muted">${esc(u.phone||'-')}</small></td><td>${roleBadge(u.role)}</td><td class="num">${money(u.balance)}</td><td>${badge(u.status==='active'?'ใช้งาน':'ระงับ',u.status==='active'?'ok':'err')}</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="memView" data-id="${u.id}">ดูข้อมูล</button><button class="btn sm" data-act="memEdit" data-id="${u.id}">แก้ไข</button></div></td></tr>`).join('')}</tbody></table></div>`}
-function aMembers(){const f=ui.a;return `<div class="card"><div class="toolbar"><input data-bind="a.memQ" data-list="memList" placeholder="ค้นหา ชื่อ/อีเมล/เบอร์โทร..." value="${esc(f.memQ)}"><select data-bind="a.memRole" data-list="memList"><option value="">ทุกประเภทบัญชี</option>${Object.keys(ROLES).map(r=>`<option value="${r}" ${f.memRole===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select><select data-bind="a.memStatus" data-list="memList"><option value="">ทุกสถานะ</option><option value="active" ${f.memStatus==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${f.memStatus==='suspended'?'selected':''}>ระงับ</option></select><button class="btn primary" data-act="memNew">เพิ่มสมาชิก</button></div><div id="memList">${memRows()}</div></div>`}
+function aMembers(){const f=ui.a;return `<div class="card"><div class="toolbar"><input data-bind="a.memQ" data-list="memList" placeholder="ค้นหา ชื่อ/อีเมล/เบอร์โทร..." value="${esc(f.memQ)}"><select data-bind="a.memRole" data-list="memList"><option value="">ทุกประเภทบัญชี</option>${Object.keys(ROLES).filter(r=>r!=='staff').map(r=>`<option value="${r}" ${f.memRole===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select><select data-bind="a.memStatus" data-list="memList"><option value="">ทุกสถานะ</option><option value="active" ${f.memStatus==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${f.memStatus==='suspended'?'selected':''}>ระงับ</option></select><button class="btn primary" data-act="memNew">เพิ่มสมาชิก</button></div><div id="memList">${memRows()}</div></div>`}
 function openMemberForm(id){const u=id?userOf(id):null;const d=u||{name:'',email:'',phone:'',role:'member',status:'active'};
  openModal(`<h3>${u?'แก้ไขสมาชิก':'เพิ่มสมาชิกใหม่'}</h3><form data-form="member" data-id="${u?u.id:''}" class="fgrid"><label class="full">ชื่อผู้ใช้งาน *<input name="name" required maxlength="80" value="${esc(d.name)}"></label><label>อีเมล (ไม่บังคับ)<input name="email" type="email" value="${esc(d.email)}"></label><label>เบอร์โทรศัพท์ (ไม่บังคับ)<input name="phone" maxlength="20" value="${esc(d.phone)}"></label>
- <label>ประเภทบัญชี<select name="role">${Object.keys(ROLES).filter(r=>r!=='admin'||d.role==='admin').map(r=>`<option value="${r}" ${d.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select></label>
- <label>สถานะบัญชี<select name="status"><option value="active" ${d.status==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${d.status==='suspended'?'selected':''}>ระงับ</option></select></label><label>${u?'รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)':'รหัสผ่าน (6 ตัวอักษรขึ้นไป) *'}<input name="password" type="password" minlength="6" ${u?'':'required'} autocomplete="new-password"></label>${u?`<label class="full">ยอดเงินคงเหลือ (฿) — แก้ไขได้ ระบบจะบันทึกส่วนต่างเป็นรายการ "ปรับยอดโดยแอดมิน"<input name="balance" type="number" step="0.01" min="0" required value="${u.balance}"></label>`:''}
+ <label>ประเภทบัญชี<select name="role">${Object.keys(ROLES).filter(r=>r!=='staff'&&(r!=='admin'||d.role==='admin')).map(r=>`<option value="${r}" ${d.role===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select></label>
+ <label>สถานะบัญชี<select name="status"><option value="active" ${d.status==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${d.status==='suspended'?'selected':''}>ระงับ</option></select></label><label>${u?'รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)':'รหัสผ่าน (6 ตัวอักษรขึ้นไป) *'}<input name="password" type="password" minlength="6" ${u?'':'required'} autocomplete="new-password"></label>${u?`<label class="full">ยอดเงินคงเหลือ (฿) — แก้ไขได้ ระบบจะบันทึกส่วนต่างเป็นรายการ "ปรับยอดโดยแอดมิน"<input name="balance" type="number" step="0.01" min="0" required ${hasFlag('_balance')?'':'readonly'} value="${u.balance}"></label>`:''}
  <div class="row end full">${u&&u.role!=='admin'?`<button type="button" class="btn danger" data-act="memDelete" data-id="${u.id}" style="margin-right:auto">ลบสมาชิก</button>`:''}<button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
 function openMemberView(id){const u=userOf(id);if(!u)return;
  const ords=db.orders.filter(o=>o.userId===id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),tops=db.topups.filter(t=>t.userId===id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),sps=db.specialPrices.filter(s=>s.userId===id);
@@ -1098,6 +1111,23 @@ function openMemberView(id){const u=userOf(id);if(!u)return;
  ${sps.length?`<div class="tw"><table><tbody>${sps.map(s=>{const p=prodOf(s.productId);return `<tr><td>${esc(p?p.name:'(สินค้าถูกลบ)')}</td><td class="num">ปกติ ${p?money(p.price):'-'}</td><td class="num"><b>${money(s.price)}</b></td><td><button class="btn sm danger" data-act="spDel" data-id="${s.id}" data-u="${u.id}">ลบ</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">ยังไม่มีราคาพิเศษ'+(u.role==='agent'?' (ใช้ราคาตัวแทนตามที่ตั้งไว้ในสินค้า)':'')+'</p>'}
  <h4 style="margin-top:16px">ประวัติการสั่งซื้อ (${ords.length})</h4>${ords.length?`<div class="tw"><table><tbody>${ords.slice(0,15).map(o=>`<tr><td>${esc(o.no)}<br><small class="muted">${fdate(o.createdAt)}</small></td><td>${esc(o.name)} ×${o.qty}</td><td class="num">${money(o.total)}</td><td>${typeBadge(o.type)} ${stBadge(o.status)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">ยังไม่มีคำสั่งซื้อ</p>'}
  <h4 style="margin-top:16px">ประวัติการเติมเงิน (${tops.length})</h4>${tops.length?`<div class="tw"><table><tbody>${tops.slice(0,15).map(t=>`<tr><td>${esc(t.no)}<br><small class="muted">${fdate(t.createdAt)}</small></td><td class="num">${amtTxt(t)}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">ยังไม่มีการเติมเงิน</p>'}`,true)}
+/* ---- ผู้ช่วยแอดมิน ---- */
+const permText=u=>{const p=u.perms||{},ed=PERM_SECS.filter(([k])=>p[k]==='edit').length,vw=PERM_SECS.filter(([k])=>p[k]==='view').length,fl=PERM_FLAGS.filter(([k])=>p[k]).length;return 'แก้ไขได้ '+ed+' เมนู • ดูอย่างเดียว '+vw+' เมนู'+(fl?' • สิทธิ์พิเศษ '+fl:'')};
+function aStaff(){const l=db.users.filter(u=>u.role==='staff').sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+ return `<div class="card"><div class="row between" style="margin-bottom:12px"><span class="muted">เจ้าของร้านเท่านั้นที่เพิ่มผู้ช่วยและตั้งสิทธิ์ได้ ผู้ช่วยเข้าสู่ระบบที่หน้าเข้าสู่ระบบปกติด้วยอีเมล/เบอร์โทรและรหัสผ่านที่ตั้งไว้</span><button class="btn primary" data-act="staffNew">เพิ่มผู้ช่วยแอดมิน</button></div>${l.length?`<div class="tw"><table><thead><tr><th>ชื่อ</th><th>อีเมล / โทร</th><th>สิทธิ์</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(u=>`<tr><td><b>${esc(u.name)}</b><br><small class="muted">สร้าง ${fday(u.createdAt)}</small></td><td>${esc(u.email||'-')}<br><small class="muted">${esc(u.phone||'-')}</small></td><td><small>${esc(permText(u))}</small></td><td>${badge(u.status==='active'?'ใช้งาน':'ระงับ',u.status==='active'?'ok':'err')}</td><td><button class="btn sm" data-act="staffEdit" data-id="${u.id}">แก้ไขสิทธิ์</button></td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีผู้ช่วยแอดมิน กด "เพิ่มผู้ช่วยแอดมิน" เพื่อเริ่มต้น')}</div>`}
+function openStaffForm(id){const u=id?userOf(id):null,d=u||{name:'',email:'',phone:'',status:'active',perms:{}},p=d.perms||{};
+ openModal(`<h3>${u?'แก้ไขผู้ช่วยแอดมิน':'เพิ่มผู้ช่วยแอดมิน'}</h3><form data-form="staff" data-id="${u?u.id:''}" class="fgrid">
+ <label class="full">ชื่อ *<input name="name" required maxlength="80" value="${esc(d.name)}"></label>
+ <label>อีเมล (ใช้เข้าสู่ระบบ)<input name="email" type="email" value="${esc(d.email)}"></label>
+ <label>เบอร์โทรศัพท์ (ใช้เข้าสู่ระบบได้)<input name="phone" maxlength="20" value="${esc(d.phone)}"></label>
+ <label>${u?'รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)':'รหัสผ่าน (6 ตัวอักษรขึ้นไป) *'}<input name="password" type="password" minlength="6" ${u?'':'required'} autocomplete="new-password"></label>
+ <label>สถานะบัญชี<select name="status"><option value="active" ${d.status==='active'?'selected':''}>ใช้งาน</option><option value="suspended" ${d.status==='suspended'?'selected':''}>ระงับ</option></select></label>
+ <div class="full"><div class="row between" style="margin-bottom:6px"><b>สิทธิ์ในแต่ละเมนูหลังร้าน</b><span class="row"><button type="button" class="btn sm" data-act="staffPreset" data-v="edit">แก้ไขได้ทุกเมนู</button><button type="button" class="btn sm" data-act="staffPreset" data-v="view">ดูอย่างเดียวทุกเมนู</button><button type="button" class="btn sm" data-act="staffPreset" data-v="none">ล้างทั้งหมด</button></span></div>
+ ${PERM_SECS.map(([k,t])=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap"><span>${t}</span><select name="p_${k}" style="width:150px;flex:none"><option value="">ไม่มีสิทธิ์</option><option value="view" ${p[k]==='view'?'selected':''}>ดูอย่างเดียว</option><option value="edit" ${p[k]==='edit'?'selected':''}>แก้ไขได้</option></select></div>`).join('')}
+ <b style="display:block;margin:12px 0 4px">สิทธิ์พิเศษ <small class="muted" style="font-weight:400">(ต้องมีสิทธิ์ "แก้ไขได้" ในเมนูนั้นด้วย)</small></b>
+ ${PERM_FLAGS.map(([k,t])=>`<label class="chk"><input type="checkbox" name="x${k}" ${p[k]?'checked':''}> ${t}</label>`).join('')}
+ <p class="muted" style="font-size:.85em;margin:10px 0 0">เมนู "ผู้ช่วยแอดมิน/สิทธิ์" และ "ข้อมูลสำรอง" เจ้าของร้านใช้ได้คนเดียว ผู้ช่วยตั้งสิทธิ์ให้ตัวเองหรือคนอื่นไม่ได้</p></div>
+ <div class="row end full">${u?`<button type="button" class="btn danger" data-act="staffDelete" data-id="${u.id}" style="margin-right:auto">ลบผู้ช่วย</button>`:''}<button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`,true)}
 /* ---- Finance ---- */
 function topRows(pendingOnly){const f=ui.a,q=f.topQ.trim().toLowerCase();
  const l=db.topups.filter(t=>{const u=userOf(t.userId);return(pendingOnly?t.status==='pending':(!f.topStatus||t.status===f.topStatus))&&(!q||t.no.toLowerCase().includes(q)||(u&&(u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q))))}).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
@@ -1180,7 +1210,7 @@ function aNotify(){const E=Object.assign({tg:{},dc:{}},db.ext||{});
  <div class="row"><button class="btn primary">บันทึก</button></div></form>
  </div><div class="card" style="margin-top:18px"><h3>ช่องทางติดต่อแอดมิน</h3><p class="muted">แสดงเป็นแถบใต้เส้นขั้นท้ายเมนูด้านข้างบนมือถือ กดแล้วเปิดลิงก์ในแท็บใหม่ ช่องไหนเว้นว่างไว้ แถบนั้นจะไม่แสดง</p>
  <form data-form="contact" class="fgrid" style="grid-template-columns:1fr"><label>LINE<input name="contactLine" maxlength="500" autocomplete="off" placeholder="https://line.me/ti/p/..." value="${esc((db.settings&&(db.settings.contactLine||db.settings.contactLink))||'')}"></label><label>Facebook<input name="contactFb" maxlength="500" autocomplete="off" placeholder="https://facebook.com/..." value="${esc((db.settings&&db.settings.contactFb)||'')}"></label><label>Instagram<input name="contactIg" maxlength="500" autocomplete="off" placeholder="https://instagram.com/..." value="${esc((db.settings&&db.settings.contactIg)||'')}"></label><p class="muted" style="font-size:.85em;margin:0">ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://</p><div class="row"><button class="btn primary">บันทึก</button></div></form></div>
- <div class="card" style="margin-top:18px"><h3>ข้อมูลสำรอง</h3><p class="muted">ระบบสำรองข้อมูลร้านบน Supabase อัตโนมัติ ย้อนหลังได้ประมาณ 3 วัน หากข้อมูลหายหรือถูกทับ กดดูรายการแล้วเลือกกู้คืนได้</p><div class="row"><button class="btn" data-act="bakOpen">ดูข้อมูลสำรอง</button></div></div></div>`}
+ ${isOwner()?`<div class="card" style="margin-top:18px"><h3>ข้อมูลสำรอง</h3><p class="muted">ระบบสำรองข้อมูลร้านบน Supabase อัตโนมัติ ย้อนหลังได้ประมาณ 3 วัน หากข้อมูลหายหรือถูกทับ กดดูรายการแล้วเลือกกู้คืนได้</p><div class="row"><button class="btn" data-act="bakOpen">ดูข้อมูลสำรอง</button></div></div>`:''}</div>`}
 function aShopAccount(){const a=db.api;
   return `<div class="card"><h3>ตรวจสอบสลิปอัตโนมัติ (Slip2Go)</h3><p>สถานะ: <span id="apiBadge">${apiStatusBadge()}</span> ${a.statusAt?`<small class="muted">${fdate(a.statusAt)}</small>`:''}</p>${a.statusMsg?`<p class="muted" style="font-size:.88em;margin:0 0 8px">${esc(a.statusMsg)}</p>`:''}
   <form id="apiform" data-form="api" class="fgrid" style="grid-template-columns:1fr"><label class="chk"><input type="checkbox" name="enabled" ${a.enabled?'checked':''}> เปิดใช้ตรวจสอบสลิปอัตโนมัติ</label><label class="chk"><input type="checkbox" name="checkReceiver" ${a.checkReceiver!==false?'checked':''}> ตรวจว่าโอนเข้าบัญชีของร้าน (เทียบกับเลขบัญชีรับเงินที่เปิดใช้งานด้านล่าง)</label>
@@ -1196,12 +1226,12 @@ function openBell(){const l=myNotifs().slice(0,60);
    RENDER + ROUTER
    =================================================================== */
 function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);applyFx(db.settings);const r=route();let html;
- if(r[0]==='admin'){if(!me||me.role!=='admin'){if(me){toast('หลังบ้านสำหรับเจ้าของร้านเท่านั้นนะคะ','err')}nav(me?'':'login');return}
+ if(r[0]==='admin'){if(!me||!isAdmin()){if(me){toast('หลังบ้านสำหรับเจ้าของร้านและผู้ช่วยแอดมินเท่านั้นนะคะ','err')}nav(me?'':'login');return}
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
  document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000);
- if(!maintRan&&isAdmin()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
+ if(!maintRan&&isOwner()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
 window.addEventListener('hashchange',()=>{ui.hist=10;ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.closest&&e.target.closest('.optrow')){e.preventDefault();const box=e.target.closest('.optbox'),rows=box.querySelectorAll('.optrow'),last=rows[rows.length-1];if(e.target.classList.contains('oname')){e.target.closest('.optrow').querySelector('.oprice').focus()}else if(e.target.closest('.optrow')===last){if(last.querySelector('.oname').value.trim()){const b=box.querySelector('[data-act=optAdd]');b.click()}}else{e.target.closest('.optrow').nextElementSibling.querySelector('.oname').focus()}}});
@@ -1215,13 +1245,26 @@ document.addEventListener('input',e=>{const el=e.target;if(el.closest&&el.closes
 
 /* ---------- Action handlers ---------- */
 const A=fn=>{fn.admin=true;return fn};
+const AO=fn=>{fn.admin=true;fn.owner=true;return fn};
+const VIEW_OK=new Set(['dashSet','accToggle','accAll','accSelAll','accSelClear','accCat','finTab','topupReview','aOrderView','memView','stockOpen','stockOpt','stockEditCancel','chg:accSel']);
+const DEL_ACTS=new Set(['prodDelete','catDelete','memDelete','accDel','scrDel','scDelete','banDelete','bankDelete','spDel','stockDel','tplDel']);
+function guard(h,act){
+ if(!isAdmin())return 'ส่วนนี้ยังเข้าไม่ได้นะคะ';
+ if(isOwner())return '';
+ if(h.owner)return 'เฉพาะเจ้าของร้านเท่านั้นนะคะ';
+ if(!VIEW_OK.has(act)&&!canEdit(curSec()))return 'คุณไม่มีสิทธิ์แก้ไขในเมนูนี้';
+ if(DEL_ACTS.has(act)&&!hasFlag('_delete'))return 'คุณไม่มีสิทธิ์ลบข้อมูล';
+ return ''}
 const acts={
+ staffNew:AO(()=>openStaffForm()),staffEdit:AO(el=>openStaffForm(el.dataset.id)),
+ staffPreset:AO(el=>{const f=el.closest('form'),v=el.dataset.v;PERM_SECS.forEach(([k])=>{f['p_'+k].value=v==='none'?'':v});if(v==='none')PERM_FLAGS.forEach(([k])=>{f['x'+k].checked=false})}),
+ staffDelete:AO(async el=>{const u=userOf(el.dataset.id);if(!u||u.role!=='staff')return;if(!await confirmBox('ลบผู้ช่วยแอดมิน "'+u.name+'" ? บัญชีนี้จะเข้าสู่ระบบไม่ได้อีก','ลบ',true))return;if(commit(()=>{db.users=db.users.filter(x=>x.id!==u.id)})){closeModal();toast('ลบผู้ช่วยแอดมินเรียบร้อย','ok')}render()}),
   pushOn:async el=>{try{await pushFx.on(el.dataset.who);toast('เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว','ok');render()}catch(e){toast(e.message||'เปิดไม่สำเร็จ','err')}},
   pushOff:async el=>{await pushFx.off(el.dataset.who);toast('ปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว','ok');render()},
   pushTest:async el=>{const ok=await pushFx.q('ทดสอบแจ้งเตือน ถ้าเห็นข้อความนี้แสดงว่าใช้งานได้แล้ว',el.dataset.who);toast(ok?'ใส่คิวแล้ว รอไม่เกิน 1 นาที':'ใส่คิวไม่สำเร็จ (ตาราง notif_queue ไม่รับข้อมูล)',ok?'ok':'err')},
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
- toggleNav(){ui.nav=!ui.nav;render()},histMore(){ui.hist=(ui.hist||10)+10;render()},topMore(){ui.a.topLimit=(ui.a.topLimit||10)+10;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
+ toggleNav(){ui.nav=!ui.nav;render()},histMore(){ui.hist=(ui.hist||10)+10;render()},topMore(){ui.a.topLimit=(ui.a.topLimit||10)+10;render()},sbRetry(){return sb.boot()},bakOpen:AO(()=>bakOpen()),bakRestore:AO(el=>bakRestore(el.dataset.id)),contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
  logout(){try{localStorage.removeItem(SES)}catch(e){}sbAuth.out();toast('แล้วพบกันใหม่นะคะ');nav('')},
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
@@ -1239,8 +1282,8 @@ const acts={
  notiVarIns:A(el=>{const f=el.closest('form'),t=f&&f['m_'+el.dataset.id];if(!t)return;const v='{'+el.dataset.v+'}',a=t.selectionStart==null?t.value.length:t.selectionStart,b=t.selectionEnd==null?a:t.selectionEnd;t.value=t.value.slice(0,a)+v+t.value.slice(b);t.focus();t.selectionStart=t.selectionEnd=a+v.length}),
  notiMsgReset:A(el=>{const f=el.closest('form'),m=MSGS.find(x=>x.id===el.dataset.id);if(f&&m)f['m_'+m.id].value=m.def}),
  notifGo(el){closeModal();location.hash=el.dataset.href},
- notifRead(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs.forEach(n=>{if(to.includes(n.to))n.read=true;else if(n.to==='all'&&me.role!=='admin'){const r=n.readBy=n.readBy||[];if(!r.includes(me.id))r.push(me.id)}})});closeModal();render()},
- notifClear(){commit(()=>{const to=me.role==='admin'?['admin',me.id]:[me.id];db.notifs=db.notifs.filter(n=>!to.includes(n.to));if(me.role!=='admin')db.notifs.forEach(n=>{if(n.to==='all'){const h=n.hidden=n.hidden||[];if(!h.includes(me.id))h.push(me.id)}})});closeModal();render()},
+ notifRead(){commit(()=>{const to=isAdmin()?['admin',me.id]:[me.id];db.notifs.forEach(n=>{if(to.includes(n.to))n.read=true;else if(n.to==='all'&&!isAdmin()){const r=n.readBy=n.readBy||[];if(!r.includes(me.id))r.push(me.id)}})});closeModal();render()},
+ notifClear(){commit(()=>{const to=isAdmin()?['admin',me.id]:[me.id];db.notifs=db.notifs.filter(n=>!to.includes(n.to));if(!isAdmin())db.notifs.forEach(n=>{if(n.to==='all'){const h=n.hidden=n.hidden||[];if(!h.includes(me.id))h.push(me.id)}})});closeModal();render()},
  openBuy(el){if(!me)return nav('login');const p=prodOf(el.dataset.id);if(!p||!p.active)return toast('สินค้านี้ยังไม่พร้อมขายนะคะ','err');ui.buy={pid:p.id,qty:(ui.pq&&ui.pq.pid===p.id?ui.pq.qty:1),opt:el.dataset.o||''};buyModal()},
  pickOpt(el){ui.opt=ui.opt||{};ui.opt[el.dataset.id]=el.dataset.o;render()},
  accToggle:A(el=>{const id=el.dataset.id,c=el.closest('.acccard');if(!c)return;const o=ui.a.accOpen||(ui.a.accOpen={});o[id]=!c.classList.contains('open');c.classList.toggle('open',o[id])}),accAll:A(el=>{const v=el.dataset.v==='1',o=ui.a.accOpen||(ui.a.accOpen={});document.querySelectorAll('.acccard').forEach(c=>{o[c.dataset.id]=v;c.classList.toggle('open',v)})}),pqDelta(el){if(ui.pq)pqApply(el.closest('.pqty'),ui.pq.qty+ +el.dataset.d)},buyQtyDelta(el){ui.buy.qty+= +el.dataset.d;buyModal()},
@@ -1259,7 +1302,7 @@ const acts={
  catMove:A(el=>{moveItem('categories',el.dataset.id,+el.dataset.d);render()}),
  aOrderView:A(el=>{const o=db.orders.find(x=>x.id===el.dataset.id);if(!o)return;openModal(orderDetailHtml(o,true)+`<div class="row end" style="margin-top:14px"><button class="btn" data-act="closeModal">ปิด</button></div>`)}),
  memNew:A(()=>openMemberForm()),
-  memEdit:A(el=>openMemberForm(el.dataset.id)),memDelete:A(async el=>{const u=userOf(el.dataset.id);if(!u)return;const me=curUser();if(u.role==='admin')return toast('ลบบัญชีผู้ดูแลระบบไม่ได้นะคะ','err');if(me&&me.id===u.id)return toast('ลบบัญชีของตัวเองไม่ได้นะคะ','err');if(!await confirmBox(`ลบสมาชิก "${u.name}" ? ราคาพิเศษของบัญชีนี้จะถูกลบด้วย (ประวัติคำสั่งซื้อและเติมเงินเดิมยังอยู่) ลบแล้วกู้คืนไม่ได้`,'ลบสมาชิก',true))return;if(commit(()=>{db.users=db.users.filter(x=>x.id!==u.id);db.specialPrices=db.specialPrices.filter(s=>s.userId!==u.id)})){closeModal();toast('ลบสมาชิกเรียบร้อย','ok')}render()}),memView:A(el=>openMemberView(el.dataset.id)),
+  memEdit:A(el=>openMemberForm(el.dataset.id)),memDelete:A(async el=>{const u=userOf(el.dataset.id);if(!u)return;const me=curUser();if(u.role==='admin'||u.role==='staff')return toast('ลบบัญชีผู้ดูแลไม่ได้จากเมนูนี้นะคะ','err');if(me&&me.id===u.id)return toast('ลบบัญชีของตัวเองไม่ได้นะคะ','err');if(!await confirmBox(`ลบสมาชิก "${u.name}" ? ราคาพิเศษของบัญชีนี้จะถูกลบด้วย (ประวัติคำสั่งซื้อและเติมเงินเดิมยังอยู่) ลบแล้วกู้คืนไม่ได้`,'ลบสมาชิก',true))return;if(commit(()=>{db.users=db.users.filter(x=>x.id!==u.id);db.specialPrices=db.specialPrices.filter(s=>s.userId!==u.id)})){closeModal();toast('ลบสมาชิกเรียบร้อย','ok')}render()}),memView:A(el=>openMemberView(el.dataset.id)),
  spDel:A(el=>{if(commit(()=>{db.specialPrices=db.specialPrices.filter(s=>s.id!==el.dataset.id)}))toast('ลบราคาพิเศษเรียบร้อย','ok');openMemberView(el.dataset.u)}),
  finTab:A(el=>{ui.a.finTab=el.dataset.v;render()}),
  topupReview:A(el=>openTopupReview(el.dataset.id)),
@@ -1300,7 +1343,7 @@ function moveItem(arr,id,dir,pred){const full=[...db[arr]].sort(byOrder);const v
  commit(()=>{const f2=[...db[arr]].sort(byOrder);f2.forEach((x,k)=>x.order=k);const a=db[arr].find(x=>x.id===view[i].id),b=db[arr].find(x=>x.id===view[j].id);const t=a.order;a.order=b.order;b.order=t})}
 document.addEventListener('click',e=>{document.querySelectorAll('.umenu.open').forEach(m=>{if(!m.contains(e.target)||e.target.closest('a.uitem,button.uitem'))m.classList.remove('open')})},true);
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const h=acts[el.dataset.act];if(!h)return;
- if(h.admin&&!isAdmin()){toast('ส่วนนี้ยังเข้าไม่ได้นะคะ','err');return}
+ if(h.admin){const gm=guard(h,el.dataset.act);if(gm){toast(gm,'err');return}}
  if(el.tagName==='A'&&el.dataset.act!=='goType'){e.preventDefault()}
  try{await h(el,e)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด: '+(err.message||err),'err')}});
 
@@ -1319,6 +1362,7 @@ const chg={
  bankShow:A(el=>{commit(()=>{db.banks.find(b=>b.id===el.dataset.id).showOnStore=el.checked});render()}),
  notiToggle:A(el=>{commit(()=>{db.notify[el.dataset.id]=el.checked});toast(el.checked?'เปิดการแจ้งเตือนแล้ว':'ปิดการแจ้งเตือนแล้ว','ok')}),
  orderStatus:A(async el=>{const o=db.orders.find(x=>x.id===el.dataset.id),ns=el.value;if(!o||o.status===ns)return;
+  if(ns==='cancelled'&&!hasFlag('_refund')){toast('คุณไม่มีสิทธิ์ยกเลิกคำสั่งซื้อและคืนเงิน','err');render();return}
   if(ns==='cancelled'&&!await confirmBox(`ยกเลิกคำสั่งซื้อ ${o.no} และคืนเงิน ${money(o.total)} เข้ากระเป๋าสมาชิก${o.type==='stock'?' พร้อมคืนสต๊อกสินค้า':''}?`,'ยกเลิกและคืนเงิน',true)){render();return}
   if(commit(()=>setOrderStatus(o.id,ns)))toast('อัปเดตสถานะคำสั่งซื้อเรียบร้อย','ok');render()}),
  buyQty(el){ui.buy.qty=parseInt(el.value,10)||1;buyModal()},
@@ -1328,7 +1372,7 @@ document.addEventListener('change',async e=>{const el=e.target;
  if(el.dataset.imgpick){handlePick(el);return}
  if(el.dataset.bind){onBind(el);return}
  if(el.dataset.draft){onDraft(el);return}
- if(el.dataset.change){const h=chg[el.dataset.change];if(!h)return;if(h.admin&&!isAdmin())return toast('ส่วนนี้ยังเข้าไม่ได้นะคะ','err');try{await h(el)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด','err')}}});
+ if(el.dataset.change){const h=chg[el.dataset.change];if(!h)return;if(h.admin){const gm=guard(h,'chg:'+el.dataset.change);if(gm){toast(gm,'err');render();return}}try{await h(el)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด','err')}}});
 
 
 /* ---------- Accounts / screens / templates ---------- */
@@ -1425,13 +1469,21 @@ async function testApi(){const f=$('#apiform');if(!f)return;
 
 /* ---------- Form handlers ---------- */
 const forms={
+ staff(f){const id=f.dataset.id,name=f.name.value.trim(),email=f.email.value.trim().toLowerCase(),phone=f.phone.value.trim(),pw=f.password.value,ph=x=>String(x||'').replace(/[\s-]/g,'');
+  if(!name)return toast('ใส่ชื่อผู้ช่วยแอดมินก่อนนะคะ','err');if(!email&&!phone)return toast('ใส่อีเมลหรือเบอร์โทรอย่างน้อย 1 อย่างสำหรับเข้าสู่ระบบนะคะ','err');
+  if(email&&db.users.some(u=>u.id!==id&&(u.email||'').toLowerCase()===email))return toast('อีเมลนี้มีคนใช้แล้วนะคะ','err');
+  if(phone&&db.users.some(u=>u.id!==id&&ph(u.phone)===ph(phone)))return toast('เบอร์โทรนี้มีคนใช้แล้วนะคะ','err');
+  if(!id&&!pw)return toast('กรุณากรอกรหัสผ่านนะคะ','err');if(pw&&pw.length<6)return toast('ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษรนะคะ','err');
+  const perms={};PERM_SECS.forEach(([k])=>{const v=f['p_'+k].value;if(v)perms[k]=v});PERM_FLAGS.forEach(([k])=>{if(f['x'+k].checked)perms[k]=true});
+  if(commit(()=>{if(id){const u=userOf(id);if(!u||u.role!=='staff')throw new Error('ไม่พบผู้ช่วยแอดมิน');Object.assign(u,{name,email,phone,status:f.status.value,perms});if(pw)u.pass=pwHash(pw)}
+   else db.users.push({id:uid(),name,email,phone,pass:pwHash(pw),role:'staff',level:'',status:f.status.value,balance:0,perms,createdAt:new Date().toISOString()})})){closeModal();toast('บันทึกผู้ช่วยแอดมินเรียบร้อย','ok');render()}},
  notiMsgs(f){if(commit(()=>{const o={};MSGS.forEach(m=>{const t=f['m_'+m.id].value.trim();if(t&&t!==m.def)o[m.id]=t});const pt=f.pushTitle.value.trim();if(pt)o.pushTitle=pt;db.notifyMsgs=o}))toast('บันทึกข้อความแจ้งเตือนแล้ว','ok');render()},
  stockEdit(f){const id=f.dataset.id,iid=f.dataset.i,l=parseItems(f.text.value);if(!l.length)return toast('กรอกข้อมูลสินค้าก่อนนะคะ','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);const k=ar.findIndex(x=>x.id===iid);if(k<0||ar[k].sold)throw new Error('แก้ไขชิ้นที่ขายแล้วไม่ได้');ar[k].text=l[0];ar.splice(k+1,0,...l.slice(1).map(t=>({id:uid(),text:t,sold:false,orderId:''})));syncStock(p)}))toast(l.length>1?'บันทึกแล้ว และแยกเพิ่มอีก '+(l.length-1)+' ชิ้น':'แก้ไขรายการสต๊อกแล้ว','ok');render();openStock(id,'',f.dataset.o)},
  stockAdd(f){const id=f.dataset.id,l=parseItems(f.text.value);if(!l.length)return toast('กรอกข้อมูลสินค้าก่อนนะคะ','err');let nw=0;if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o),snap=stockSnap(p);l.forEach(t=>ar.push({id:uid(),text:t,sold:false,orderId:''}));syncStock(p);nw=restockNotify(p,snap,f.quiet&&f.quiet.checked)}))toast('เพิ่มสต๊อก '+l.length+' ชิ้นแล้ว'+(nw?' • แจ้งเตือนลูกค้าแล้ว':''),'ok');render();openStock(id,'',f.dataset.o)},
  hsearch(f){ui.shop.q=f.q.value.trim();ui.shop.cat='';ui.shop.type='';f.reset();ui.search=false;f.hidden=true;ui.shopIntent=true;nav('products')},
  async login(f){const idf=f.email.value.trim().toLowerCase(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');
   const u=idf&&db.users.find(x=>x.role!=='admin'&&((x.email||'').toLowerCase()===idf||(x.phone&&ph(x.phone)===ph(idf)))&&x.pass===pwHash(pw));
-  if(u){if(u.status!=='active')return toast('บัญชีนี้ถูกระงับอยู่นะคะ ทักแอดมินได้เลย','err');try{localStorage.setItem(SES,u.id)}catch(e){}toast('ยินดีต้อนรับกลับมา '+u.name,'ok');return nav('')}
+  if(u){if(u.status!=='active')return toast('บัญชีนี้ถูกระงับอยู่นะคะ ทักแอดมินได้เลย','err');try{localStorage.setItem(SES,u.id)}catch(e){}toast('ยินดีต้อนรับกลับมา '+u.name,'ok');return nav(u.role==='staff'?'admin':'')}
   if(idf.includes('@')){
    if(sb.loaded!==true)return toast('ยังเชื่อมต่อ Supabase ไม่ได้ จึงเข้าสู่ระบบเจ้าของร้านไม่ได้ กรุณารอสักครู่หรือกด "ลองใหม่"','err');
    const c=await sbAuth.signIn(idf,pw);
@@ -1495,11 +1547,12 @@ const forms={
  member(f){const id=f.dataset.id,email=f.email.value.trim().toLowerCase(),phone=f.phone.value.trim(),pw=f.password.value,ph=s=>String(s||'').replace(/[\s-]/g,'');
   if(email&&db.users.some(u=>u.id!==id&&(u.email||'').toLowerCase()===email))return toast('อีเมลนี้มีคนใช้แล้วนะคะ','err');if(phone&&db.users.some(u=>u.id!==id&&ph(u.phone)===ph(phone)))return toast('เบอร์โทรนี้มีคนใช้แล้วนะคะ','err');if(pw&&pw.length<6)return toast('ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษรนะคะ','err');
   const data={name:f.name.value.trim(),email,phone,role:f.role.value,status:f.status.value};
+  if(data.role==='staff')return toast('ตั้งผู้ช่วยแอดมินที่เมนู "ผู้ช่วยแอดมิน/สิทธิ์" เท่านั้นนะคะ','err');{const t0=id&&userOf(id);if(t0&&(t0.role==='admin'||t0.role==='staff')&&!isOwner())return toast('เฉพาะเจ้าของร้านแก้ไขบัญชีผู้ดูแลได้','err')}
   if(data.role==='admin'){const t=id&&userOf(id);if(!(t&&t.sbAuth))return toast('สิทธิ์เจ้าของร้านตั้งผ่านบัญชี Supabase เท่านั้น','err')}
   if(commit(()=>{if(id){const u=userOf(id);const admins=db.users.filter(x=>x.role==='admin'&&x.status==='active'&&x.id!==id);
     if(u.role==='admin'&&(data.role!=='admin'||data.status!=='active')&&!admins.length)throw new Error('ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อย 1 บัญชี');
     if(id===me.id&&(data.role!=='admin'||data.status!=='active'))throw new Error('ไม่สามารถลดสิทธิ์หรือระงับบัญชีของตัวเองได้');
-    Object.assign(u,data);if(pw)u.pass=pwHash(pw);if(f.balance){const nb=r2(parseFloat(f.balance.value));if(!Number.isFinite(nb)||nb<0)throw new Error('ยอดเงินไม่ถูกต้อง');const diff=r2(nb-u.balance);if(diff!==0)addTx(u,'adjust',diff,'','ปรับยอดโดยแอดมิน')}}else{if(!pw)throw new Error('กรุณากรอกรหัสผ่าน');db.users.push({id:uid(),...data,pass:pwHash(pw),balance:0,createdAt:new Date().toISOString()})}})){closeModal();toast('บันทึกข้อมูลสมาชิกเรียบร้อย','ok');render()}},
+    Object.assign(u,data);if(pw)u.pass=pwHash(pw);if(f.balance){const nb=r2(parseFloat(f.balance.value));if(!Number.isFinite(nb)||nb<0)throw new Error('ยอดเงินไม่ถูกต้อง');const diff=r2(nb-u.balance);if(diff!==0){if(!hasFlag('_balance'))throw new Error('คุณไม่มีสิทธิ์ปรับยอดเงินสมาชิก');addTx(u,'adjust',diff,'','ปรับยอดโดยแอดมิน')}}}else{if(!pw)throw new Error('กรุณากรอกรหัสผ่าน');db.users.push({id:uid(),...data,pass:pwHash(pw),balance:0,createdAt:new Date().toISOString()})}})){closeModal();toast('บันทึกข้อมูลสมาชิกเรียบร้อย','ok');render()}},
  special(f){const uid2=f.dataset.id,pid=f.productId.value,price=parseFloat(f.price.value);if(!pid||!(price>=0))return toast('เลือกสินค้าและใส่ราคาให้ถูกต้องนะคะ','err');
   if(commit(()=>{const ex=db.specialPrices.find(s=>s.userId===uid2&&s.productId===pid);if(ex)ex.price=price;else db.specialPrices.push({id:uid(),userId:uid2,productId:pid,price})}))toast('บันทึกราคาพิเศษเรียบร้อย','ok');openMemberView(uid2)},
  bank(f){const id=f.dataset.id;const data={bankName:f.bankName.value,accName:f.accName.value.trim(),accNo:f.accNo.value.trim(),active:f.active.checked,showOnStore:f.showOnStore.checked,qr:imgState.qr||''};if(!data.accName||!data.accNo)return toast('กรอกข้อมูลบัญชีให้ครบนะคะ','err');
@@ -1509,9 +1562,9 @@ const forms={
   if(commit(()=>{db.ext={tg:{enabled:f.tgOn.checked,token:tok,chatId:g('tgChat')},dc:{enabled:f.dcOn.checked,url:u}}}))toast('บันทึกการแจ้งเตือนเรียบร้อย','ok');render()},
  api(f){if(commit(()=>{db.api={...db.api,enabled:f.enabled.checked,checkReceiver:f.checkReceiver.checked,status:'none',statusAt:null,statusMsg:'บันทึกแล้ว ยังไม่ได้ทดสอบการเชื่อมต่อ'}})){toast('บันทึกการตั้งค่าเรียบร้อย','ok');render()}}
 };
-const ADMIN_FORMS=new Set(['notiMsgs','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext']);
+const ADMIN_FORMS=new Set(['notiMsgs','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext','staff','contact']);const OWNER_FORMS=new Set(['staff']);
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const h=forms[f.dataset.form];if(!h)return;
- if(ADMIN_FORMS.has(f.dataset.form)&&!isAdmin())return toast('ส่วนนี้ยังเข้าไม่ได้นะคะ','err');
+ if(ADMIN_FORMS.has(f.dataset.form)){const gm=!isAdmin()?'ส่วนนี้ยังเข้าไม่ได้นะคะ':(OWNER_FORMS.has(f.dataset.form)&&!isOwner())?'เฉพาะเจ้าของร้านเท่านั้นนะคะ':(!isOwner()&&!canEdit(curSec()))?'คุณไม่มีสิทธิ์แก้ไขในเมนูนี้':'';if(gm)return toast(gm,'err')}
  try{await h(f)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด: '+(err.message||err),'err')}});
 
 /* ---------- Web Push: แจ้งเตือนบนอุปกรณ์ (ต้องใช้ sw.js + Supabase Edge Function send-push) ---------- */
