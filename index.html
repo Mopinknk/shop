@@ -1002,15 +1002,16 @@ function aProducts(){const f=ui.a;return `<div class="card"><div class="toolbar"
 function openProductForm(id){const p=id?prodOf(id):null;const d=p||{name:'',categoryId:(db.categories[0]||{}).id||'',type:'stock',price:'',agentPrice:null,stock:0,etaDate:'',etaNote:'',description:'',image:'',active:true};
  openModal(`<h3>${p?'แก้ไขสินค้า':'เพิ่มสินค้าใหม่'}</h3><form id="pform" data-form="product" data-id="${p?p.id:''}" class="fgrid">
  <label class="full">ชื่อสินค้า *<input name="name" required maxlength="120" value="${esc(d.name)}"></label>
+ <label class="full">รหัสสินค้า <span class="muted">(ไม่บังคับ ใช้เชื่อมกับเว็บสต๊อกอีกเว็บ ถ้ามีตัวเลือกให้ใส่รหัสที่แต่ละตัวเลือกแทน)</span><input name="code" maxlength="40" placeholder="เช่น NFX-1M" value="${esc(d.code||'')}"></label>
  <label>หมวดหมู่<select name="categoryId"><option value="">— ไม่ระบุ —</option>${db.categories.sort(byOrder).map(c=>`<option value="${c.id}" ${d.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
  <label>ประเภทสินค้า<select name="type" data-change="prodTypeSwitch"><option value="stock" ${d.type==='stock'?'selected':''}>พร้อมส่ง (In Stock)</option><option value="preorder" ${d.type==='preorder'?'selected':''}>พรีออเดอร์ (Pre-Order)</option></select></label>
  <label>ราคาปกติ (บาท) *<input name="price" type="number" min="0" step="0.01" value="${esc(d.price)}"></label>
  <label>ราคาสำหรับตัวแทน (บาท)<input name="agentPrice" type="number" min="0" step="0.01" placeholder="เว้นว่าง = ใช้ราคาปกติ" value="${d.agentPrice!=null?esc(d.agentPrice):''}"></label>
  <div class="full optbox"><b>ตัวเลือกสินค้า</b> <span class="muted">(ไม่บังคับ)</span>
   <p class="muted" style="margin:4px 0 10px;font-size:.88em">ใช้เมื่อสินค้าเดียวมีหลายแบบ เช่น สี ขนาด หรือแพ็กเกจ โดยแต่ละแบบตั้งราคาเองได้ ถ้าไม่มีให้ข้ามส่วนนี้ได้เลย</p>
-  <div id="optRows">${(d.options||[]).map(o=>optRow(o.name,o.price)).join('')}</div>
+  <div id="optRows">${(d.options||[]).map(o=>optRow(o.name,o.price,o.code)).join('')}</div>
   <button type="button" class="btn sm" data-act="optAdd">+ เพิ่มตัวเลือก</button>
-  <textarea name="options" hidden>${esc((d.options||[]).map(o=>o.name+' | '+o.price).join('\n'))}</textarea>
+  <textarea name="options" hidden>${esc((d.options||[]).map(o=>o.name+' | '+o.price+' | '+(o.code||'')).join('\n'))}</textarea>
   <small class="muted" style="display:block;margin-top:8px">ถ้ามีตัวเลือก ราคาและสต๊อกจะแยกตามตัวเลือก (เพิ่มสต๊อกของแต่ละตัวเลือกที่ปุ่ม "สต๊อก") ช่องราคาปกติ/ราคาตัวแทน/รายการสต๊อกด้านบนจะไม่ถูกใช้</small></div>
  <label id="etaBox" ${d.type==='preorder'?'':'hidden'}>วันที่คาดว่าสินค้าเข้าร้าน<input name="etaDate" type="date" value="${esc(d.etaDate)}"></label>
  <label id="etaNoteBox" class="full" ${d.type==='preorder'?'':'hidden'}>ระยะเวลา/หมายเหตุพรีออเดอร์<input name="etaNote" maxlength="150" placeholder="เช่น ประมาณ 14-21 วันหลังปิดรับพรีออเดอร์" value="${esc(d.etaNote)}"></label>
@@ -1018,9 +1019,9 @@ function openProductForm(id){const p=id?prodOf(id):null;const d=p||{name:'',cate
  <div class="full"><b style="font-size:.9em;color:var(--muted)">รูปภาพสินค้า</b>${imgField('prod',d.image,{max:700,q:0.75,bytes:120000})}</div>
  <label class="chk full"><input type="checkbox" name="active" ${d.active?'checked':''}> เปิดจำหน่ายสินค้า</label>
  <div class="row end full"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึกสินค้า</button></div></form>`,true)}
-function optRow(n,pr){return `<div class="optrow"><input class="oname" maxlength="60" placeholder="ชื่อตัวเลือก เช่น สีชมพู" value="${esc(n||'')}"><input class="oprice" type="number" min="0" step="any" inputmode="decimal" placeholder="ราคา (บาท)" value="${pr===undefined||pr===null||pr===''?'':esc(String(pr))}"><button type="button" class="btn sm ghost" data-act="optDel" aria-label="ลบตัวเลือก" title="ลบตัวเลือก">✕</button></div>`}
+function optRow(n,pr,cd){return `<div class="optrow"><input class="oname" maxlength="60" placeholder="ชื่อตัวเลือก เช่น สีชมพู" value="${esc(n||'')}"><input class="oprice" type="number" min="0" step="any" inputmode="decimal" placeholder="ราคา (บาท)" value="${pr===undefined||pr===null||pr===''?'':esc(String(pr))}"><input class="ocode" maxlength="40" placeholder="รหัส (ถ้ามี)" value="${esc(cd||'')}" style="max-width:130px"><button type="button" class="btn sm ghost" data-act="optDel" aria-label="ลบตัวเลือก" title="ลบตัวเลือก">✕</button></div>`}
 function optSync(root){const f=root.closest('form');if(!f)return;const ta=f.querySelector('textarea[name=options]');if(!ta)return;
- ta.value=[...f.querySelectorAll('.optrow')].map(r=>[r.querySelector('.oname').value.trim().replace(/\s*\n\s*/g,' '),r.querySelector('.oprice').value.trim()]).filter(x=>x[0]||x[1]).map(x=>x[0]+' | '+x[1]).join('\n')}
+ ta.value=[...f.querySelectorAll('.optrow')].map(r=>[r.querySelector('.oname').value.trim().replace(/\s*\n\s*/g,' ').replace(/\|/g,'/'),r.querySelector('.oprice').value.trim(),(r.querySelector('.ocode')?r.querySelector('.ocode').value.trim().replace(/[|\s]+/g,''):'')]).filter(x=>x[0]||x[1]).map(x=>x[0]+' | '+x[1]+' | '+x[2]).join('\n')}
 function openStock(id,editId,optId){const p=prodOf(id);if(!p)return;const hasO=p.options&&p.options.length,oid=hasO?(optOf(p,optId)?optId:p.options[0].id):'',its=itemsOf(p,oid),av=its.filter(i=>!i.sold),sold=its.filter(i=>i.sold);
  openModal(`<div class="row between"><h3 style="margin:0">สต๊อก: ${esc(p.name)}</h3><button class="btn sm ghost" data-act="closeModal">✕</button></div>
  ${hasO?`<div class="chips" style="margin-bottom:8px">${p.options.map(o=>`<button type="button" data-act="stockOpt" data-id="${p.id}" data-o="${o.id}" ${o.id===oid?'style="border-color:var(--primary);color:var(--primary);font-weight:700"':''}>${esc(o.name)} (${avail(o)})</button>`).join('')}</div>`:''}<p class="muted">${hasO?esc(optOf(p,oid).name)+' • ':''}คงเหลือ <b>${av.length}</b> ชิ้น • ขายแล้ว ${sold.length} ชิ้น</p>
@@ -1406,13 +1407,17 @@ const forms={
   if(x&&x.status==='approved')toast('เติมเงิน '+money(x.amount)+' สำเร็จ ยอดเงินถูกเพิ่มเข้ากระเป๋าแล้ว','ok');else if(x&&x.status==='rejected')toast('สลิปยังไม่ผ่านการตรวจสอบ: '+x.note,'err');
   render()},
  product(f){const id=f.dataset.id,name=f.name.value.trim(),type=f.type.value,price=parseFloat(f.price.value);if(!name)return toast('ใส่ชื่อสินค้าก่อนนะคะ','err');
-  optSync(f);const opts=[];for(const ln of (f.options.value||'').split('\n').map(x=>x.trim()).filter(Boolean)){const k=ln.lastIndexOf('|'),nm=(k>=0?ln.slice(0,k):ln).trim(),pv=parseFloat(k>=0?ln.slice(k+1):'');if(!nm||!(pv>=0))return toast('ตัวเลือก "'+(nm||'(ไม่มีชื่อ)')+'" ยังกรอกไม่ครบ กรุณาใส่ทั้งชื่อและราคา หรือกดปุ่ม ✕ เพื่อลบ','err');if(opts.some(o=>o.name===nm))return toast('ชื่อตัวเลือกซ้ำ: '+nm,'err');opts.push({name:nm,price:pv})}
+  optSync(f);const opts=[];for(const ln of (f.options.value||'').split('\n').map(x=>x.trim()).filter(Boolean)){const pa=ln.split('|'),cd=pa.length>=3?pa.pop().trim():'',pv=parseFloat(pa.length>1?pa.pop():''),nm=pa.join('|').trim();if(!nm||!(pv>=0))return toast('ตัวเลือก "'+(nm||'(ไม่มีชื่อ)')+'" ยังกรอกไม่ครบ กรุณาใส่ทั้งชื่อและราคา หรือกดปุ่ม ✕ เพื่อลบ','err');if(opts.some(o=>o.name===nm))return toast('ชื่อตัวเลือกซ้ำ: '+nm,'err');opts.push({name:nm,price:pv,code:cd})}
   if(!opts.length&&!(price>=0))return toast('ราคายังไม่ถูกต้องนะคะ','err');
   const ap=f.agentPrice.value.trim()===''?null:parseFloat(f.agentPrice.value);if(ap!==null&&!(ap>=0))return toast('ราคาตัวแทนยังไม่ถูกต้องนะคะ','err');
   const lines=null;
-  const data={name,categoryId:f.categoryId.value,type,price:opts.length?Math.min(...opts.map(o=>o.price)):price,agentPrice:ap,stock:0,etaDate:type==='preorder'?f.etaDate.value:'',etaNote:type==='preorder'?f.etaNote.value.trim():'',description:f.description.value.trim(),image:imgState.prod||'',active:f.active.checked};
+  const data={name,code:(f.code.value||'').trim(),categoryId:f.categoryId.value,type,price:opts.length?Math.min(...opts.map(o=>o.price)):price,agentPrice:ap,stock:0,etaDate:type==='preorder'?f.etaDate.value:'',etaNote:type==='preorder'?f.etaNote.value.trim():'',description:f.description.value.trim(),image:imgState.prod||'',active:f.active.checked};
+  {const lc=x=>String(x||'').trim().toLowerCase(),mine=[data.code,...opts.map(o=>o.code)].map(lc).filter(Boolean);
+   if(new Set(mine).size!==mine.length)return toast('รหัสสินค้าซ้ำกันภายในสินค้านี้','err');
+   const used=new Set(db.products.filter(x=>x.id!==id).flatMap(x=>[x.code,...(x.options||[]).map(o=>o.code)]).map(lc).filter(Boolean));
+   const dup=mine.find(c=>used.has(c));if(dup)return toast('รหัสสินค้า "'+dup+'" ถูกใช้กับสินค้าอื่นแล้ว','err')}
   let nw=0;if(commit(()=>{let p,snap=null;if(id){p=prodOf(id);snap=stockSnap(p);Object.assign(p,data)}else{data.id=uid();data.items=[];data.createdAt=new Date().toISOString();data.order=db.products.reduce((m,x)=>Math.max(m,x.order||0),-1)+1;db.products.push(data);p=data}
-  if(opts.length||(p.options&&p.options.length)){const old=p.options||[],next=opts.map(o=>{const m=old.find(x=>x.name===o.name);return m?{...m,price:o.price}:{id:uid(),name:o.name,price:o.price,items:[]}});for(const m of old)if(!next.some(n=>n.id===m.id)&&(m.items||[]).some(i=>i.sold))throw new Error('ตัวเลือก "'+m.name+'" มีรายการที่ขายแล้ว ลบไม่ได้');p.options=next}
+  if(opts.length||(p.options&&p.options.length)){const old=p.options||[],next=opts.map(o=>{const m=old.find(x=>x.name===o.name);return m?{...m,price:o.price,code:o.code}:{id:uid(),name:o.name,price:o.price,code:o.code,items:[]}});for(const m of old)if(!next.some(n=>n.id===m.id)&&(m.items||[]).some(i=>i.sold))throw new Error('ตัวเลือก "'+m.name+'" มีรายการที่ขายแล้ว ลบไม่ได้');p.options=next}
   if(lines){const sold=p.items.filter(i=>i.sold),pool=p.items.filter(i=>!i.sold),next=[];for(const t of lines){const k=pool.findIndex(i=>i.text===t);if(k>=0)next.push(pool.splice(k,1)[0]);else next.push({id:uid(),text:t,sold:false,orderId:''})}p.items=[...sold,...next]}else if(!Array.isArray(p.items))p.items=[];
   syncStock(p);if(snap)nw=restockNotify(p,snap)})){closeModal();toast('บันทึกสินค้าเรียบร้อย'+(nw?' • แจ้งเตือนลูกค้าแล้ว':''),'ok');render()}},
  category(f){const id=f.dataset.id,name=f.name.value.trim();if(!name)return toast('ใส่ชื่อหมวดหมู่ก่อนนะคะ','err');
