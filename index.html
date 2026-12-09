@@ -535,11 +535,11 @@ async function slipUpload(dataUrl){
 async function slipMaint(){
  try{const now=Date.now(),lim=SLIP_KEEP_DAYS*864e5,age=t=>now-new Date(t.createdAt).getTime(),tok=sbAuth.tok(),done={},gone=[];
   for(const t of db.topups.filter(t=>t.slip&&t.slip.startsWith('data:')&&age(t)<=lim)){const u=await slipUpload(t.slip);if(u&&!u.startsWith('data:'))done[t.id]=u}
-  for(const t of db.topups.filter(t=>t.slip&&t.status!=='pending'&&age(t)>lim)){const p=slipPathOf(t.slip);
+  for(const t of db.topups.filter(t=>t.status!=='pending'&&age(t)>lim)){const p=slipPathOf(t.slip);
    if(p){if(!tok)continue;const r=await fetch(SB_URL+'/storage/v1/object/'+SLIP_BUCKET+'/'+p,{method:'DELETE',headers:{apikey:SB_KEY,Authorization:'Bearer '+tok}});if(!r.ok&&r.status!==404)continue}
    gone.push(t.id)}
   if(!Object.keys(done).length&&!gone.length)return;
-  commit(()=>{db.topups.forEach(t=>{if(done[t.id]&&String(t.slip).startsWith('data:'))t.slip=done[t.id];if(gone.includes(t.id)){t.slip='';t.slipExpired=true}})})}
+  commit(()=>{const sn=db.slipSeen=db.slipSeen||[];db.topups.forEach(t=>{if(done[t.id]&&String(t.slip).startsWith('data:'))t.slip=done[t.id];if(gone.includes(t.id)&&(t.slipHash||t.transRef))sn.push({h:t.slipHash||'',r:t.transRef||'',at:t.createdAt})});db.topups=db.topups.filter(t=>!gone.includes(t.id));if(sn.length>1000)sn.splice(0,sn.length-1000)})}
  catch(e){console.warn('slipMaint',e)}}
 /* UID ของบัญชีเจ้าของร้านใน Supabase Auth (Authentication > Users) — มีสิทธิ์แอดมินเฉพาะ UID ในรายการนี้ */
 const ADMIN_UIDS=['8b90d9dd-a9a7-478b-bdb2-f45610d277c4']; // id ของแถวที่เก็บข้อมูลร้านนี้
@@ -1114,7 +1114,7 @@ function reportHtml(){const valid=db.orders.filter(o=>o.status!=='cancelled'),ok
 function aFinance(){const f=ui.a,pend=db.topups.filter(t=>t.status==='pending').length;
  const stats=[[sico('wallet'),'ยอดเงินคงเหลือรวมในระบบ',money(sum(db.users,'balance'))],[sico('coins'),'ยอดเติมเงินรวม',money(sum(db.topups.filter(t=>t.status==='approved'),'amount'))],[sico('trend'),'ยอดขายรวม',money(sum(db.orders.filter(o=>o.status!=='cancelled'),'total'))],[sico('clock'),'รอตรวจสอบ',pend+' รายการ','warn']];
  const tabs=[['all','รายการเติมเงินทั้งหมด'],['tx','ประวัติเติมเงิน/ใช้จ่าย'],['report','สรุปรายงาน']];
- let body;if(f.finTab==='all')body=`<div class="toolbar"><input data-bind="a.topQ" data-list="topListAll" placeholder="ค้นหา เลขที่/สมาชิก..." value="${esc(f.topQ)}"><select data-bind="a.topStatus" data-list="topListAll"><option value="">ทุกสถานะ</option>${Object.keys(TOPST).map(s=>`<option value="${s}" ${f.topStatus===s?'selected':''}>${TOPST[s][0]}</option>`).join('')}</select></div><div id="topListAll">${topRows(false)}</div>`;
+ let body;if(f.finTab==='all')body=`<p class="muted" style="font-size:.85em;margin:0 0 10px">รายการเติมเงินที่เกิน 14 วัน (ยกเว้นที่ยังรอตรวจ) จะถูกลบพร้อมรูปสลิปอัตโนมัติ</p><div class="toolbar"><input data-bind="a.topQ" data-list="topListAll" placeholder="ค้นหา เลขที่/สมาชิก..." value="${esc(f.topQ)}"><select data-bind="a.topStatus" data-list="topListAll"><option value="">ทุกสถานะ</option>${Object.keys(TOPST).map(s=>`<option value="${s}" ${f.topStatus===s?'selected':''}>${TOPST[s][0]}</option>`).join('')}</select></div><div id="topListAll">${topRows(false)}</div>`;
  else if(f.finTab==='tx')body=`<div class="toolbar"><input data-bind="a.txQ" data-list="txList" placeholder="ค้นหา สมาชิก/อ้างอิง..." value="${esc(f.txQ)}"><select data-bind="a.txType" data-list="txList"><option value="">ทุกประเภท</option>${Object.keys(TXT).map(s=>`<option value="${s}" ${f.txType===s?'selected':''}>${TXT[s]}</option>`).join('')}</select></div><div id="txList">${txRows()}</div>`;
  else body=reportHtml();
  return `<div class="stats">${stats.map(s=>`<div class="card stat sx ${s[3]||''}"><span class="ic">${s[0]}</span><span class="sxt"><span class="muted">${s[1]}</span><b>${s[2]}</b></span></div>`).join('')}</div><div class="card"><div class="tabs">${tabs.map(t=>`<button class="${f.finTab===t[0]?'on':''}" data-act="finTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${body}</div>`}
@@ -1451,12 +1451,12 @@ const forms={
   if(commit(()=>{userOf(me.id).pass=pwHash(f.pw.value)})){toast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว','ok');f.reset()}},
  async topup(f){const btn=$('button.primary',f);if(btn.disabled)return;const amount=0,bank=db.banks.find(b=>b.id===(f.bankId&&f.bankId.value)&&b.active);const slip=imgState.slip;
   if(!bank)return toast('เลือกบัญชีที่โอนเงินก่อนนะคะ','err');if(!slip)return toast('แนบรูปสลิปการโอนด้วยนะคะ','err');
-  const hash=slipHash(slip);if(db.topups.some(t=>t.slipHash===hash&&t.status!=='rejected'))return toast('สลิปนี้เคยใช้แจ้งเติมเงินไปแล้วนะคะ (สลิปซ้ำ)','err');
+  const hash=slipHash(slip);if(db.topups.some(t=>t.slipHash===hash&&t.status!=='rejected')||(db.slipSeen||[]).some(x=>x.h===hash))return toast('สลิปนี้เคยใช้แจ้งเติมเงินไปแล้วนะคะ (สลิปซ้ำ)','err');
   btn.disabled=true;btn.textContent='กำลังส่งและตรวจสอบสลิป...';let id=null;const slipUrl=await slipUpload(slip);
   if(!commit(()=>{const t=newTopup(userOf(me.id),amount,bank,slipUrl,hash,new Date().toISOString());id=t.id})){btn.disabled=false;btn.textContent='ส่งสลิปเพื่อเติมเงิน';return}
   const v=await verifySlip(db.topups.find(x=>x.id===id),slipRaw);slipRaw=null;
   commit(()=>{const x=db.topups.find(q=>q.id===id);if(v.amount>0)x.amount=r2(v.amount);if(v.transRef)x.transRef=v.transRef;x.apiMsg=v.msg||'';x.apiDetail=v.detail||'';
-   if(v.state==='ok'&&v.transRef&&db.topups.some(q=>q.id!==id&&q.transRef===v.transRef&&q.status==='approved')){v.state='invalid';v.msg='สลิปนี้เคยถูกใช้เติมเงินแล้ว (สลิปซ้ำ)';x.apiMsg=v.msg}
+   if(v.state==='ok'&&v.transRef&&(db.topups.some(q=>q.id!==id&&q.transRef===v.transRef&&q.status==='approved')||(db.slipSeen||[]).some(x=>x.r&&x.r===v.transRef))){v.state='invalid';v.msg='สลิปนี้เคยถูกใช้เติมเงินแล้ว (สลิปซ้ำ)';x.apiMsg=v.msg}
    if(v.state==='ok'){x.method='api';approveTopup(id,'API')}
    else if(v.state==='invalid'){x.method='api';x.status='rejected';x.note=v.msg;x.reviewedAt=new Date().toISOString();x.reviewedBy='API';notify('topup',msgText('topupFail',{'เลขที่':x.no,'สาเหตุ':v.msg}),x.userId)}
    else notify('topup','รายการเติมเงิน '+x.no+' รอตรวจสอบด้วยมือ เพราะระบบตรวจสลิปอัตโนมัติใช้ไม่ได้'+(v.detail?' ('+v.detail+')':''),'admin')});
