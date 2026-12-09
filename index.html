@@ -506,6 +506,9 @@ const LS='myshop_demo_db_v1',SES='myshop_demo_session_v1';
 const SB_URL='https://epowmjuksxlduzpvniyf.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwb3dtanVrc3hsZHV6cHZuaXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNjAyNDcsImV4cCI6MjExMTgzNjI0N30.5a-4pSBfPcnD9-_d6rhC5G5kZx-A27BcYBUnUAyXE9U'; // anon key (เปิดเผยฝั่งเบราว์เซอร์ได้ แต่ต้องตั้ง RLS)
 const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
+/* ตรวจสลิปผ่าน Supabase Edge Function 'verify-slip' (Slip2Go) — API URL/Secret เก็บเป็น Secret ฝั่ง Supabase ไม่เก็บในหน้าเว็บ */
+const SLIP_FN=SB_URL+'/functions/v1/verify-slip';let slipRaw=null;
+const slipHeaders=()=>({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'});
 /* UID ของบัญชีเจ้าของร้านใน Supabase Auth (Authentication > Users) — มีสิทธิ์แอดมินเฉพาะ UID ในรายการนี้ */
 const ADMIN_UIDS=['8b90d9dd-a9a7-478b-bdb2-f45610d277c4']; // id ของแถวที่เก็บข้อมูลร้านนี้
 const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',contactLine:'',contactFb:'',contactIg:'',snow:false,snowLevel:'mid',musicUrl:'',musicVol:40};
@@ -540,7 +543,7 @@ function purgeDemo(d){ /* ล้างประวัติตัวอย่า
  d.orders=[];d.topups=[];d.tx=[];d.notifs=[];d.counters={order:0,topup:0};
  (d.users||[]).forEach(u=>{u.balance=0});
  (d.products||[]).forEach(p=>{if(Array.isArray(p.items)){p.items.forEach(i=>{i.sold=false;i.orderId=''});if(p.type==='stock')p.stock=p.items.length}})}
-function migrate(d){purgeDemo(d);if(Array.isArray(d.users)){d.users=d.users.filter(u=>!(u.email==='admin@shop.com'&&u.pass===pwHash('admin123')));d.users.forEach(u=>{if(u.role==='admin'&&!(u.sbAuth&&ADMIN_UIDS.includes(u.authId)))u.role='member'})}delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];if(d.notifyTpl&&d.notifyTpl.restock){d.notifyMsgs=d.notifyMsgs||{};if(!d.notifyMsgs.restock)d.notifyMsgs.restock=d.notifyTpl.restock;delete d.notifyTpl}
+function migrate(d){purgeDemo(d);d.api=Object.assign({enabled:false,checkReceiver:true,status:'none',statusAt:null,statusMsg:''},d.api||{});if(d.api.url||d.api.key||d.api.secret){d.api.status='none';d.api.statusMsg='ย้ายไปใช้ Edge Function แล้ว กดทดสอบการเชื่อมต่ออีกครั้ง'}delete d.api.url;delete d.api.key;delete d.api.secret;if(Array.isArray(d.users)){d.users=d.users.filter(u=>!(u.email==='admin@shop.com'&&u.pass===pwHash('admin123')));d.users.forEach(u=>{if(u.role==='admin'&&!(u.sbAuth&&ADMIN_UIDS.includes(u.authId)))u.role='member'})}delete d.otp;d.ext=Object.assign({tg:{},dc:{}},d.ext||{});['tg','dc'].forEach(k=>{if(!d.ext[k]||typeof d.ext[k]!=='object')d.ext[k]={}});if(!Array.isArray(d.shortcuts))d.shortcuts=[];if(!Array.isArray(d.accounts))d.accounts=[];d.accounts.forEach(a=>{delete a.otpPin});if(!Array.isArray(d.templates))d.templates=[];if(d.notifyTpl&&d.notifyTpl.restock){d.notifyMsgs=d.notifyMsgs||{};if(!d.notifyMsgs.restock)d.notifyMsgs.restock=d.notifyTpl.restock;delete d.notifyTpl}
 
  if(!d.tplSeeded){d.tplSeeded=true;if(!d.templates.length)d.templates=[{id:uid(),name:'Netflix / บัญชีจอ',body:'{บริการ}\nMAIL : {อีเมล}\nPASS : {รหัสผ่าน}\nSCREEN : {จอ}\nPIN : {PIN}\nEXP : {วันหมดอายุ}'},{id:uid(),name:'แบบทั่วไป (ไทย)',body:'{บริการ}\nอีเมล: {อีเมล}\nรหัสผ่าน: {รหัสผ่าน}\nโปรไฟล์/จอ: {จอ} (PIN {PIN})\nหมดอายุ: {วันหมดอายุ}'}]}
  if(!d.shortcutsSeeded){d.shortcutsSeeded=true;if(!d.shortcuts.length)d.shortcuts=[['สินค้าทั้งหมด','#/products'],['เติมเงิน','#/topup'],['หมวดหมู่สินค้า','#/categories'],['คำสั่งซื้อของฉัน','#/orders']].map((x,i)=>({id:uid(),title:x[0],url:x[1],image:'',active:true,order:i}));d.settings=d.settings||{};if(!d.settings.announce)d.settings.announce='ยินดีต้อนรับ — เว็บไซต์พร้อมให้บริการ กดสั่งซื้อได้ตลอด 24 ชม.'}(d.orders||[]).forEach(o=>{if(o.type==='stock'&&o.status!=='done'&&o.status!=='cancelled'){o.status='done';(o.history=o.history||[]).push({status:'done',at:new Date().toISOString()})}});(d.products||[]).forEach(p=>{if(!Array.isArray(p.options))p.options=[];if(!Array.isArray(p.items)){p.items=[];if(p.type==='stock')for(let i=1;i<=(+p.stock||0);i++)p.items.push({id:uid(),text:p.name+' #'+String(i).padStart(3,'0'),sold:false,orderId:''})}});return d}
@@ -587,7 +590,7 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
  async boot(){if(this.booting)return;this.booting=true;
   try{await sbAuth.fresh();const row=await this.pull();
-   if(row&&row.data&&row.data.v===1){const need=!row.data.demoPurged;db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');try{render()}catch(e){console.error(e);toast('แสดงผลหน้าเว็บผิดพลาด: '+String(e&&e.message||e).slice(0,160),'err')}sbAuth.verify();this.bak(row.data);if(need)await this.push()}
+   if(row&&row.data&&row.data.v===1){const oa=row.data.api||{},need=!row.data.demoPurged||!!((oa.key||oa.secret||oa.url)&&sbAuth.tok&&sbAuth.tok());db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');try{render()}catch(e){console.error(e);toast('แสดงผลหน้าเว็บผิดพลาด: '+String(e&&e.message||e).slice(0,160),'err')}sbAuth.verify();this.bak(row.data);if(need)await this.push()}
    else if(!row){this.ok=true;
     if(await confirmBox('ยังไม่พบข้อมูลร้านบน Supabase ต้องการสร้างข้อมูลใหม่จากเครื่องนี้ใช่ไหม? (ถ้าเคยมีข้อมูลอยู่แล้ว ให้กดยกเลิกแล้วตรวจที่ Supabase ก่อน)','สร้างข้อมูลใหม่')){this.loaded=true;sbBanner('');await this.push()}
     else{this.loaded=false;sbBanner('ยังไม่มีข้อมูลร้านบน Supabase ระบบจึงไม่บันทึกข้อมูลใดๆ')}}
@@ -717,7 +720,7 @@ function seed(){
   shortcuts:[],accounts:[],templates:[],
   banners:[{id:'b1',image:'',title:'ยินดีต้อนรับสู่ MyShop',subtitle:'สินค้าพร้อมส่งและพรีออเดอร์ เติมเงินแล้วซื้อได้ทันที',active:true,order:0},{id:'b2',image:'',title:'พรีออเดอร์สินค้ารุ่นพิเศษ',subtitle:'จองก่อน ได้ของก่อน',active:true,order:1}],
   banks:[{id:'k1',bankName:'กสิกรไทย (KBANK)',accName:'บจก. มายช็อป (ตัวอย่าง)',accNo:'123-4-56789-0',active:true,showOnStore:true,primary:true},{id:'k2',bankName:'พร้อมเพย์ (PromptPay)',accName:'บจก. มายช็อป (ตัวอย่าง)',accNo:'081-234-5678',active:true,showOnStore:true,primary:false}],
-  api:{enabled:false,url:'',key:'',secret:'',status:'none',statusAt:null,statusMsg:''},
+  api:{enabled:false,checkReceiver:true,status:'none',statusAt:null,statusMsg:''},
   notify:{topup:true,order:true,payment:true,status:true},notifs:[]};
  // bannners สีไล่เฉด (ไม่มีรูป) — ใช้ gradient แทน
  S.products.forEach(p=>{p.items=[];if(p.type==='stock')for(let i=1;i<=p.stock;i++)p.items.push({id:uid(),text:p.id.toUpperCase()+'-'+String(i).padStart(3,'0'),sold:false,orderId:''})});
@@ -798,7 +801,7 @@ function compressImage(file,max,q,maxBytes,alpha){return new Promise((res,rej)=>
 async function handlePick(el){const key=el.dataset.imgpick,file=el.files&&el.files[0];if(!file)return;
  if(!/^image\//.test(file.type)){toast('เลือกเป็นไฟล์รูปภาพนะคะ','err');el.value='';return}
  if(file.size>25*1024*1024){toast('ไฟล์ใหญ่ไปหน่อย (เกิน 25MB) ลองใช้ไฟล์ที่เล็กลงนะคะ','err');el.value='';return}
- const meta=$('#meta-'+key);if(meta)meta.textContent='กำลังบีบอัดรูป...';
+ if(key==='slip')slipRaw=file;const meta=$('#meta-'+key);if(meta)meta.textContent='กำลังบีบอัดรูป...';
  try{const r=await compressImage(file,+el.dataset.max,+el.dataset.q,+el.dataset.bytes,el.dataset.alpha==='1');
   imgState[key]=r.dataUrl;const pv=$('#prev-'+key);if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="">`;
   if(meta)meta.textContent=`ต้นฉบับ ${kb(file.size)} → บีบอัดแล้ว ${kb(r.bytes)} (${r.w}×${r.h}px) • ยังไม่ได้บันทึก กดปุ่มบันทึกเพื่อยืนยัน`;
@@ -938,7 +941,7 @@ function vTopup(){const u=me,banks=db.banks.filter(b=>b.active&&b.showOnStore).s
  return `<section class="container page"><h1>เติมเงิน</h1><div class="two"><div class="card"><div class="row between"><span class="muted">ยอดเงินคงเหลือ</span><b class="bal" style="font-size:1.5em">${money(u.balance)}</b></div>
  <form data-form="topup" class="fgrid" style="grid-template-columns:1fr;margin-top:12px">
  <div><b>1) เลือกบัญชีที่โอนเงิน</b><div style="display:grid;gap:8px;margin-top:8px">${banks.length?banks.map((b,i)=>`<label class="bank"><input type="radio" name="bankId" value="${b.id}" ${i===0?'checked':''}><span style="color:var(--text)"><b>${esc(b.bankName)}</b> ${b.primary?badge('บัญชีหลัก','ok'):''}<br>เลขที่: <b>${esc(b.accNo)}</b> <button type="button" class="btn sm" data-act="copyTxt" data-v="${esc(String(b.accNo).replace(/[^0-9]/g,'')||b.accNo)}" data-m="เลขบัญชี">คัดลอก</button><br><small class="muted">ชื่อบัญชี: ${esc(b.accName)}</small>${b.qr?`<br><img src="${b.qr}" alt="QR โอนเงิน" style="width:200px;max-width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:6px"><br><small class="muted">สแกน QR เพื่อโอนเงิน</small>`:''}</span></label>`).join(''):empty('ร้านยังไม่ได้ตั้งบัญชีรับเงิน ทักแอดมินได้เลยนะคะ')}</div></div>
- <div><b>2) แนบสลิปการโอนเงิน</b><div style="margin-top:8px">${imgField('slip','',{max:1000,q:0.72,bytes:180000,hint:'รูปต้องเกิดจากการสร้างโดยแอพธนาคารและมี QR Code เท่านั้น (รองรับ PNG, JPEG)'})}</div></div>
+ <div><b>2) แนบสลิปการโอนเงิน</b><div style="margin-top:8px">${imgField('slip','',{max:1000,q:0.72,bytes:180000,hint:'ใช้รูปสลิปต้นฉบับหรือแคปหน้าจอจากแอปธนาคาร ให้เห็น QR Code ชัดเจน ห้ามตัดขอบหรือแต่งรูป (รองรับ PNG, JPEG)'})}</div></div>
  <div class="slipnote"><p class="sn-time"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>ต้องอัปโหลดสลิปภายใน 30 นาทีหลังโอน</b></p><p class="sn-bbl">กรณีโอนเงินจากธนาคารกรุงเทพ (BBL)<br>กรุณารอ 5-10 นาทีหลังการโอนก่อนแนบสลิป</p><p class="sn-warn">จำเป็นต้องทำการโอนเงินผ่านแอพพลิเคชั่น Mobile Banking ของธนาคาร <b>ที่มี QR Code ในสลิปโอนเงิน</b> มิเช่นนั้นระบบจะไม่สามารถตรวจสอบการโอนเงินของท่านได้ (ไม่รองรับสลิปธนาคารที่ไม่มี QR Code หรือการโอนจาก E-Wallet)</p><p class="sn-fee">ไม่มีค่าธรรมเนียม</p></div>
  <button class="btn primary block" ${banks.length?'':'disabled'}>ส่งสลิปเพื่อเติมเงิน</button></form></div>
  <div class="card"><h3>ประวัติการเติมเงิน</h3>${mine.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th class="num">จำนวน</th><th>สถานะ</th></tr></thead><tbody>${mine.map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td class="num">${amtTxt(t)}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.note?`<br><small class="muted">${esc(t.note)}</small>`:''}${t.status==='pending'&&t.apiMsg?`<br><small class="muted">${esc(t.apiMsg)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีประวัติการเติมเงิน')}</div></div></section>`}
@@ -1084,7 +1087,7 @@ function openTopupReview(id){const t=db.topups.find(x=>x.id===id);if(!t)return;
  const dup=t.slipHash&&db.topups.some(x=>x.id!==t.id&&x.slipHash===t.slipHash&&x.status!=='rejected');
  openModal(`<div class="row between"><h3 style="margin:0">รายการเติมเงิน ${esc(t.no)}</h3><button class="btn sm ghost" data-act="closeModal">✕</button></div>
  <div class="two" style="margin-top:12px"><div>${t.slip?`<img src="${t.slip}" alt="สลิป" style="border-radius:12px;border:1px solid var(--line);max-height:60vh;margin:auto">`:empty('ไม่มีรูปสลิป (ข้อมูลตัวอย่าง)')}</div><div>
- <table><tbody><tr><th>สมาชิก</th><td>${esc(uname(t.userId))}</td></tr><tr><th>จำนวนเงิน</th><td><b>${amtTxt(t)}</b></td></tr><tr><th>บัญชีที่โอนเข้า</th><td>${esc(t.bankLabel||'-')}</td></tr><tr><th>วันที่แจ้ง</th><td>${fdate(t.createdAt)}</td></tr><tr><th>สถานะ</th><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}</td></tr>${t.apiMsg?`<tr><th>ผลตรวจ API</th><td>${esc(t.apiMsg)}</td></tr>`:''}${t.note?`<tr><th>หมายเหตุ</th><td>${esc(t.note)}</td></tr>`:''}${t.reviewedAt?`<tr><th>ดำเนินการโดย</th><td>${esc(t.reviewedBy)} • ${fdate(t.reviewedAt)}</td></tr>`:''}</tbody></table>
+ <table><tbody><tr><th>สมาชิก</th><td>${esc(uname(t.userId))}</td></tr><tr><th>จำนวนเงิน</th><td><b>${amtTxt(t)}</b></td></tr><tr><th>บัญชีที่โอนเข้า</th><td>${esc(t.bankLabel||'-')}</td></tr><tr><th>วันที่แจ้ง</th><td>${fdate(t.createdAt)}</td></tr><tr><th>สถานะ</th><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}</td></tr>${t.apiMsg?`<tr><th>ผลตรวจ API</th><td>${esc(t.apiMsg)}</td></tr>`:''}${t.apiDetail?`<tr><th>รายละเอียดระบบ</th><td>${esc(t.apiDetail)}</td></tr>`:''}${t.note?`<tr><th>หมายเหตุ</th><td>${esc(t.note)}</td></tr>`:''}${t.reviewedAt?`<tr><th>ดำเนินการโดย</th><td>${esc(t.reviewedBy)} • ${fdate(t.reviewedAt)}</td></tr>`:''}</tbody></table>
 </div></div>`,true)}
 /* ---- Appearance ---- */
 function previewHtml(d){const b=db.banners.filter(x=>x.active).sort(byOrder)[0];
@@ -1114,7 +1117,7 @@ function openBannerForm(id){const b=id?db.banners.find(x=>x.id===id):null;const 
  openModal(`<h3>${b?'แก้ไขแบนเนอร์':'เพิ่มแบนเนอร์'}</h3><form data-form="banner" data-id="${b?b.id:''}" class="fgrid" style="grid-template-columns:1fr"><div><b style="font-size:.9em;color:var(--muted)">รูปแบนเนอร์ (แนะนำอัตราส่วน 16:6)</b>${imgField('ban',d.image,{max:1400,q:0.75,bytes:220000})}</div><label>หัวข้อ<input name="title" maxlength="80" value="${esc(d.title)}"></label><label>คำอธิบายสั้น<input name="subtitle" maxlength="140" value="${esc(d.subtitle)}"></label><label class="chk"><input type="checkbox" name="active" ${d.active?'checked':''}> แสดงบนหน้าแรก</label><div class="row end"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
 /* ---- Settings ---- */
 const NOTI=[['topup','แจ้งเตือนรายการเติมเงิน'],['order','แจ้งเตือนคำสั่งซื้อใหม่'],['payment','แจ้งเตือนการชำระเงิน'],['status','แจ้งเตือนสถานะคำสั่งซื้อ'],['restock','แจ้งเตือนลูกค้าทุกคนเมื่อแอดมินเพิ่มสต๊อก']];
-function apiStatusBadge(){const a=db.api;if(!a.url)return badge('ยังไม่ได้ตั้งค่า','');const m={none:['ยังไม่ได้ทดสอบ','warn'],ok:['เชื่อมต่อสำเร็จ','ok'],fail:['เชื่อมต่อไม่สำเร็จ','err'],testing:['กำลังทดสอบ...','info']}[a.status]||['ยังไม่ได้ทดสอบ','warn'];return badge(m[0],m[1])}
+function apiStatusBadge(){const a=db.api||{};if(!a.enabled)return badge('ปิดอยู่','');const m={none:['ยังไม่ได้ทดสอบ','warn'],ok:['เชื่อมต่อสำเร็จ','ok'],fail:['เชื่อมต่อไม่สำเร็จ','err'],testing:['กำลังทดสอบ...','info']}[a.status]||['ยังไม่ได้ทดสอบ','warn'];return badge(m[0],m[1])}
 async function extSend(ch,c,text){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),10000);
  try{let res;
   if(ch==='tg'){if(!c.token||!c.chatId)return{ok:false,msg:'กรอก Bot Token และ Chat ID ก่อน'};res=await fetch('https://api.telegram.org/bot'+encodeURIComponent(c.token)+'/sendMessage',{method:'POST',body:new URLSearchParams({chat_id:c.chatId,text}),signal:ctl.signal});const j=await res.json().catch(()=>({}));return j.ok?{ok:true}:{ok:false,msg:j.description||('Telegram ตอบกลับ '+res.status)}}
@@ -1144,9 +1147,10 @@ function aNotify(){const E=Object.assign({tg:{},dc:{}},db.ext||{});
  <form data-form="contact" class="fgrid" style="grid-template-columns:1fr"><label>LINE<input name="contactLine" maxlength="500" autocomplete="off" placeholder="https://line.me/ti/p/..." value="${esc((db.settings&&(db.settings.contactLine||db.settings.contactLink))||'')}"></label><label>Facebook<input name="contactFb" maxlength="500" autocomplete="off" placeholder="https://facebook.com/..." value="${esc((db.settings&&db.settings.contactFb)||'')}"></label><label>Instagram<input name="contactIg" maxlength="500" autocomplete="off" placeholder="https://instagram.com/..." value="${esc((db.settings&&db.settings.contactIg)||'')}"></label><p class="muted" style="font-size:.85em;margin:0">ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://</p><div class="row"><button class="btn primary">บันทึก</button></div></form></div>
  <div class="card" style="margin-top:18px"><h3>ข้อมูลสำรอง</h3><p class="muted">ระบบสำรองข้อมูลร้านบน Supabase อัตโนมัติ ย้อนหลังได้ประมาณ 3 วัน หากข้อมูลหายหรือถูกทับ กดดูรายการแล้วเลือกกู้คืนได้</p><div class="row"><button class="btn" data-act="bakOpen">ดูข้อมูลสำรอง</button></div></div></div>`}
 function aShopAccount(){const a=db.api;
- return `<div class="card"><h3>ตั้งค่า API ตรวจสอบสลิป</h3><p>สถานะ: <span id="apiBadge">${apiStatusBadge()}</span> ${a.statusAt?`<small class="muted">${fdate(a.statusAt)}</small>`:''}</p>
- <form id="apiform" data-form="api" class="fgrid" style="grid-template-columns:1fr"><label class="chk"><input type="checkbox" name="enabled" ${a.enabled?'checked':''}> เปิดใช้ API ตรวจสอบสลิปอัตโนมัติ</label><label>API URL<input name="url" type="url" placeholder="https://api.example.com/verify-slip" value="${esc(a.url)}"></label><label>API Key<input name="key" id="apiKey" type="password" autocomplete="new-password" value="" placeholder="${a.key?'บันทึกไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)':''}"></label><label>API Secret (ถ้าผู้ให้บริการกำหนด)<input name="secret" id="apiSecret" type="password" autocomplete="new-password" value="" placeholder="${a.secret?'บันทึกไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)':''}"></label>
- <div class="row"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-act="apiTest">ทดสอบการเชื่อมต่อ</button></div></form></div>
+  return `<div class="card"><h3>ตรวจสอบสลิปอัตโนมัติ (Slip2Go)</h3><p>สถานะ: <span id="apiBadge">${apiStatusBadge()}</span> ${a.statusAt?`<small class="muted">${fdate(a.statusAt)}</small>`:''}</p>${a.statusMsg?`<p class="muted" style="font-size:.88em;margin:0 0 8px">${esc(a.statusMsg)}</p>`:''}
+  <form id="apiform" data-form="api" class="fgrid" style="grid-template-columns:1fr"><label class="chk"><input type="checkbox" name="enabled" ${a.enabled?'checked':''}> เปิดใช้ตรวจสอบสลิปอัตโนมัติ</label><label class="chk"><input type="checkbox" name="checkReceiver" ${a.checkReceiver!==false?'checked':''}> ตรวจว่าโอนเข้าบัญชีของร้าน (เทียบกับเลขบัญชีรับเงินที่เปิดใช้งานด้านล่าง)</label>
+  <p class="muted" style="font-size:.85em;margin:0">API URL และ API Secret ของ Slip2Go ไม่ได้เก็บในหน้าเว็บนี้แล้ว (ปลอดภัยกว่า) ให้ตั้งเป็น Secret ที่ Supabase ชื่อ SLIP2GO_URL และ SLIP2GO_SECRET แล้วกดทดสอบการเชื่อมต่อ</p>
+  <div class="row"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-act="apiTest">ทดสอบการเชื่อมต่อ</button></div></form></div>
  <div class="card" style="margin-top:18px"><div class="row between" style="margin-bottom:10px"><h3 style="margin:0">บัญชีรับเงิน</h3><button class="btn primary" data-act="bankNew">เพิ่มบัญชี</button></div>${db.banks.length?`<div class="tw"><table><thead><tr><th>ธนาคาร</th><th>ชื่อบัญชี / เลขที่</th><th>บัญชีหลัก</th><th>เปิดใช้</th><th>แสดงหน้าร้าน</th><th></th></tr></thead><tbody>${db.banks.map(b=>`<tr><td><b>${esc(b.bankName)}</b></td><td>${esc(b.accName)}<br><small class="muted">${esc(b.accNo)}</small></td><td>${b.primary?badge('บัญชีหลัก','ok'):`<button class="btn sm" data-act="bankPrimary" data-id="${b.id}">ตั้งเป็นหลัก</button>`}</td><td>${sw('bankActive',b.id,b.active)}</td><td>${sw('bankShow',b.id,b.showOnStore)}</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="bankEdit" data-id="${b.id}">แก้ไข</button><button class="btn sm danger" data-act="bankDelete" data-id="${b.id}">ลบ</button></div></td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีบัญชีรับเงิน')}</div>`}
 function openBankForm(id){const b=id?db.banks.find(x=>x.id===id):null;const d=b||{bankName:BANKS[0],accName:'',accNo:'',active:true,showOnStore:true,primary:!db.banks.length};
  openModal(`<h3>${b?'แก้ไขบัญชีรับเงิน':'เพิ่มบัญชีรับเงิน'}</h3><form data-form="bank" data-id="${b?b.id:''}" class="fgrid" style="grid-template-columns:1fr"><label>ธนาคาร/ช่องทาง<select name="bankName">${BANKS.map(x=>`<option ${d.bankName===x?'selected':''}>${x}</option>`).join('')}</select></label><label>ชื่อบัญชี *<input name="accName" required maxlength="80" value="${esc(d.accName)}"></label><label>เลขที่บัญชี / หมายเลขพร้อมเพย์ *<input name="accNo" required maxlength="30" value="${esc(d.accNo)}"></label><div><b style="font-size:.9em;color:var(--muted)">รูป QR Code สำหรับโอนเงิน (ไม่บังคับ)</b>${imgField('qr',d.qr,{max:700,q:0.9,bytes:160000,hint:'อัปโหลดรูป QR ของบัญชีนี้ ลูกค้าจะเห็นในหน้าเติมเงิน'})}</div><label class="chk"><input type="checkbox" name="active" ${d.active?'checked':''}> เปิดใช้งานบัญชีนี้</label><label class="chk"><input type="checkbox" name="showOnStore" ${d.showOnStore?'checked':''}> แสดงข้อมูลบัญชีบนหน้าร้าน (หน้าเติมเงิน)</label><label class="chk"><input type="checkbox" name="primary" ${d.primary?'checked':''}> ตั้งเป็นบัญชีหลัก</label><div class="row end"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
@@ -1194,7 +1198,7 @@ const acts={
   const fb=()=>{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('คัดลอกให้ไม่ได้ ลองเลือกข้อความแล้วคัดลอกเองนะคะ','err')}t.remove()};
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).then(done,fb);else fb()},
  orderView(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(o&&o.type==='stock'&&o.items&&o.items.length&&o.status!=='cancelled')receiptModal(o);else if(o)openModal(orderDetailHtml(o,false)+`<div class="row end" style="margin-top:14px"><button class="btn" data-act="closeModal">ปิด</button></div>`)},
- imgClear(el){const k=el.dataset.key;imgState[k]='';const pv=$('#prev-'+k);if(pv)pv.textContent='ยังไม่ได้เลือกรูป';const m=$('#meta-'+k);if(m)m.textContent='ลบรูปแล้ว • กดบันทึกเพื่อยืนยัน';if(imgHooks[k])imgHooks[k]('')},
+ imgClear(el){const k=el.dataset.key;imgState[k]='';if(k==='slip')slipRaw=null;const pv=$('#prev-'+k);if(pv)pv.textContent='ยังไม่ได้เลือกรูป';const m=$('#meta-'+k);if(m)m.textContent='ลบรูปแล้ว • กดบันทึกเพื่อยืนยัน';if(imgHooks[k])imgHooks[k]('')},
  openBell(){openBell()},
  notiVarIns:A(el=>{const f=el.closest('form'),t=f&&f['m_'+el.dataset.id];if(!t)return;const v='{'+el.dataset.v+'}',a=t.selectionStart==null?t.value.length:t.selectionStart,b=t.selectionEnd==null?a:t.selectionEnd;t.value=t.value.slice(0,a)+v+t.value.slice(b);t.focus();t.selectionStart=t.selectionEnd=a+v.length}),
  notiMsgReset:A(el=>{const f=el.closest('form'),m=MSGS.find(x=>x.id===el.dataset.id);if(f&&m)f['m_'+m.id].value=m.def}),
@@ -1249,7 +1253,6 @@ const acts={
  bankNew:A(()=>openBankForm()),bankEdit:A(el=>openBankForm(el.dataset.id)),
  bankDelete:A(async el=>{if(!await confirmBox('ลบบัญชีรับเงินนี้?','ลบ',true))return;if(commit(()=>{db.banks=db.banks.filter(b=>b.id!==el.dataset.id);fixPrimary()}))toast('ลบบัญชีเรียบร้อยแล้ว','ok');render()}),
  bankPrimary:A(el=>{if(commit(()=>{db.banks.forEach(b=>b.primary=b.id===el.dataset.id)}))toast('ตั้งเป็นบัญชีหลักเรียบร้อย','ok');render()}),
- apiClear:A(()=>{if(commit(()=>{db.api={...db.api,key:'',secret:'',status:'none',statusAt:null,statusMsg:'ล้างคีย์แล้ว'}}))toast('ล้างคีย์ที่บันทึกไว้แล้ว','ok');render()}),
   extTest:A(async el=>{const f=el.closest('form'),ch=el.dataset.ch,o=db.ext||{},c=ch==='tg'?{token:f.tgToken.value.trim()||(o.tg&&o.tg.token)||'',chatId:f.tgChat.value.trim()}:{url:f.dcUrl.value.trim()||(o.dc&&o.dc.url)||''};el.disabled=true;const r=await extSend(ch,c,'ทดสอบแจ้งเตือนจาก '+((db.settings&&db.settings.storeName)||'MyShop'));el.disabled=false;toast(r.ok?'ส่งข้อความทดสอบสำเร็จ':'ส่งไม่สำเร็จ: '+r.msg,r.ok?'ok':'err')}),
  apiTest:A(()=>testApi()),
 };
@@ -1349,24 +1352,39 @@ function purchase(){if(purchasing)return;purchasing=true;try{const u=curUser();i
  if(ok){closeModal();ui.buy=null;toast(`สั่งซื้อสำเร็จ เลขที่ ${order.no}`,'ok');if(order.type==='stock'){render();receiptModal(order)}else nav('orders')}else{buyModal()}}finally{purchasing=false}}
 
 /* ---------- Slip verification (API) ---------- */
-async function verifySlip(t){const c=db.api;if(!c.enabled||!c.url)return{state:'invalid',msg:'ระบบตรวจสอบสลิปยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง'};
- const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),12000);
- try{const headers={'Content-Type':'application/json'};if(c.key){headers['Authorization']='Bearer '+c.key;headers['x-api-key']=c.key}if(c.secret)headers['x-api-secret']=c.secret;
-  const res=await fetch(c.url,{method:'POST',headers,body:JSON.stringify({amount:t.amount>0?t.amount:undefined,image:(t.slip.split(',')[1]||''),ref:t.no}),signal:ctrl.signal});
+const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(new Error('read'));r.readAsDataURL(b)});
+/* ส่งรูปต้นฉบับให้ตรวจ (ไม่ใช้รูปที่ย่อเก็บในร้าน เพราะ QR จะเสีย) — ถ้าไม่ใช่ PNG/JPEG หรือใหญ่เกิน 1.8MB ค่อยแปลงเป็น JPEG ความละเอียดสูง */
+async function slipBlobForApi(file){const MAXB=1.8*1024*1024;
+ if(/^image\/(png|jpe?g)$/i.test(file.type)&&file.size<=MAXB)return file;
+ return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};
+  img.onload=()=>{URL.revokeObjectURL(url);let w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return rej(new Error('img'));
+   const sc=Math.min(1,2000/Math.max(w,h));w=Math.round(w*sc);h=Math.round(h*sc);
+   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(img,0,0,w,h);
+   let q=0.92;const enc=()=>cv.toBlob(b=>{if(!b)return rej(new Error('enc'));if(b.size>MAXB&&q>0.6){q=Math.round((q-0.1)*100)/100;return enc()}res(b)},'image/jpeg',q);enc()};
+  img.src=url})}
+/* state: ok = ผ่าน | invalid = สลิปไม่ผ่าน (ปฏิเสธ) | error = ระบบตรวจขัดข้อง (ค้างรอแอดมิน ไม่ปฏิเสธลูกค้า) */
+async function verifySlip(t,file){const c=db.api||{};
+ if(!c.enabled)return{state:'error',msg:'ส่งสลิปแล้ว รอแอดมินตรวจสอบ',detail:'ปิดการตรวจสลิปอัตโนมัติอยู่'};
+ const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);
+ try{let blob;try{blob=await slipBlobForApi(file||await (await fetch(t.slip)).blob())}catch(e){return{state:'invalid',msg:'อ่านไฟล์รูปนี้ไม่ได้ กรุณาใช้รูปสลิปเป็น PNG หรือ JPEG'}}
+  const receivers=c.checkReceiver===false?[]:db.banks.filter(b=>b.active).map(b=>String(b.accNo||'').replace(/\D/g,'')).filter(x=>x.length>=6);
+  const res=await fetch(SLIP_FN,{method:'POST',headers:slipHeaders(),body:JSON.stringify({image:await blobToB64(blob),mime:blob.type||'image/jpeg',ref:t.no,receivers}),signal:ctrl.signal});
   const j=await res.json().catch(()=>null);
-  if(!res.ok)return{state:'invalid',msg:'ตรวจสอบสลิปไม่สำเร็จ (API ตอบกลับ '+res.status+') กรุณาลองใหม่'};
-  const ok=j&&(j.success===true||j.valid===true||j.status===200||j.status==='success'||j.status==='valid');
-  if(ok){const amt=j.amount!=null?j.amount:(j.data&&j.data.amount);if(!(t.amount>0)){if(amt!=null&&+amt>0)return{state:'ok',amount:+amt,msg:'API ยืนยันสลิปถูกต้อง ยอด '+amt+' บาท'};return{state:'invalid',msg:'อ่านยอดเงินจากสลิปไม่ได้ กรุณาลองใหม่'}}if(amt!=null&&Math.abs(+amt-t.amount)>0.009)return{state:'invalid',msg:`ยอดในสลิป (${amt}) ไม่ตรงกับที่แจ้ง`};return{state:'ok',msg:'API ยืนยันสลิปถูกต้อง'}}
-  if(j&&(j.success===false||j.valid===false))return{state:'invalid',msg:String(j.message||'API แจ้งว่าสลิปไม่ถูกต้อง').slice(0,150)};
-  return{state:'invalid',msg:'อ่านผลตรวจสลิปไม่ได้ กรุณาลองใหม่'}}
- catch(e){return{state:'invalid',msg:'เชื่อมต่อระบบตรวจสอบสลิปไม่สำเร็จ กรุณาลองใหม่'}}finally{clearTimeout(tm)}}
-async function testApi(){const f=$('#apiform');if(!f)return;const url=f.url.value.trim();if(!/^https?:\/\//i.test(url))return toast('ใส่ API URL ที่ขึ้นต้นด้วย http:// หรือ https:// นะคะ','err');
- if(!commit(()=>{db.api={enabled:f.enabled.checked,url,key:f.key.value.trim()||(db.api&&db.api.key)||'',secret:f.secret.value.trim()||(db.api&&db.api.secret)||'',status:'testing',statusAt:new Date().toISOString(),statusMsg:'กำลังทดสอบ...'}}))return;
- const b=$('#apiBadge');if(b)b.innerHTML=apiStatusBadge();let st='fail',msg='';const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),10000);
- try{const c=db.api,headers={'Content-Type':'application/json'};if(c.key){headers['Authorization']='Bearer '+c.key;headers['x-api-key']=c.key}if(c.secret)headers['x-api-secret']=c.secret;
-  const res=await fetch(c.url,{method:'POST',headers,body:JSON.stringify({test:true}),signal:ctrl.signal});
-  if(res.ok){st='ok';msg='เชื่อมต่อสำเร็จ (HTTP '+res.status+')'}else{const ej=await res.json().catch(()=>null);const em=ej&&(ej.message||ej.msg||ej.error);msg='เซิร์ฟเวอร์ตอบกลับ HTTP '+res.status+' — ตรวจสอบ URL/คีย์'+(em?' ('+String(em).slice(0,80)+')':'')}}
- catch(e){msg='เชื่อมต่อไม่ได้ (URL ผิด ออฟไลน์ หรือเซิร์ฟเวอร์บล็อก CORS)'}finally{clearTimeout(tm)}
+  if(res.status===404)return{state:'error',msg:'ส่งสลิปแล้ว รอแอดมินตรวจสอบ',detail:'ยังไม่ได้ติดตั้งฟังก์ชัน verify-slip บน Supabase'};
+  if(!j||!j.state)return{state:'error',msg:'ส่งสลิปแล้ว รอแอดมินตรวจสอบ',detail:'ฟังก์ชันตอบกลับ HTTP '+res.status};
+  return j}
+ catch(e){return{state:'error',msg:'ส่งสลิปแล้ว รอแอดมินตรวจสอบ',detail:'เชื่อมต่อระบบตรวจสลิปไม่สำเร็จ: '+String(e&&e.message||e)}}
+ finally{clearTimeout(tm)}}
+async function testApi(){const f=$('#apiform');if(!f)return;
+ if(!commit(()=>{db.api={...db.api,enabled:f.enabled.checked,checkReceiver:f.checkReceiver.checked,status:'testing',statusAt:new Date().toISOString(),statusMsg:'กำลังทดสอบ...'}}))return;
+ const b=$('#apiBadge');if(b)b.innerHTML=apiStatusBadge();let st='fail',msg='';const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),15000);
+ try{const res=await fetch(SLIP_FN,{method:'POST',headers:slipHeaders(),body:JSON.stringify({test:true}),signal:ctrl.signal});
+  const j=await res.json().catch(()=>null);
+  if(res.status===404)msg='ยังไม่ได้ติดตั้งฟังก์ชัน verify-slip บน Supabase';
+  else if(j&&j.state==='ok'){st='ok';msg=j.msg||'เชื่อมต่อ Slip2Go สำเร็จ'}
+  else msg=(j&&(j.detail||j.msg))||('ฟังก์ชันตอบกลับ HTTP '+res.status)}
+ catch(e){msg='เชื่อมต่อฟังก์ชันไม่ได้ (ออฟไลน์ หรือยังไม่ได้ deploy verify-slip)'}finally{clearTimeout(tm)}
  commit(()=>{db.api.status=st;db.api.statusAt=new Date().toISOString();db.api.statusMsg=msg});toast(msg,st==='ok'?'ok':'err');render()}
 
 /* ---------- Form handlers ---------- */
@@ -1400,11 +1418,14 @@ const forms={
   const hash=slipHash(slip);if(db.topups.some(t=>t.slipHash===hash&&t.status!=='rejected'))return toast('สลิปนี้เคยใช้แจ้งเติมเงินไปแล้วนะคะ (สลิปซ้ำ)','err');
   btn.disabled=true;btn.textContent='กำลังส่งและตรวจสอบสลิป...';let id=null;
   if(!commit(()=>{const t=newTopup(userOf(me.id),amount,bank,slip,hash,new Date().toISOString());id=t.id})){btn.disabled=false;btn.textContent='ส่งสลิปเพื่อเติมเงิน';return}
-  const v=await verifySlip(db.topups.find(x=>x.id===id));
-  commit(()=>{const x=db.topups.find(q=>q.id===id);if(v.amount>0)x.amount=r2(v.amount);x.apiMsg=v.msg;x.method='api';
-   if(v.state==='ok')approveTopup(id,'API');else if(v.state==='invalid'){x.status='rejected';x.note=v.msg;x.reviewedAt=new Date().toISOString();x.reviewedBy='API';notify('topup',msgText('topupFail',{'เลขที่':x.no,'สาเหตุ':v.msg}),x.userId)}});
+  const v=await verifySlip(db.topups.find(x=>x.id===id),slipRaw);slipRaw=null;
+  commit(()=>{const x=db.topups.find(q=>q.id===id);if(v.amount>0)x.amount=r2(v.amount);if(v.transRef)x.transRef=v.transRef;x.apiMsg=v.msg||'';x.apiDetail=v.detail||'';
+   if(v.state==='ok'&&v.transRef&&db.topups.some(q=>q.id!==id&&q.transRef===v.transRef&&q.status==='approved')){v.state='invalid';v.msg='สลิปนี้เคยถูกใช้เติมเงินแล้ว (สลิปซ้ำ)';x.apiMsg=v.msg}
+   if(v.state==='ok'){x.method='api';approveTopup(id,'API')}
+   else if(v.state==='invalid'){x.method='api';x.status='rejected';x.note=v.msg;x.reviewedAt=new Date().toISOString();x.reviewedBy='API';notify('topup',msgText('topupFail',{'เลขที่':x.no,'สาเหตุ':v.msg}),x.userId)}
+   else notify('topup','รายการเติมเงิน '+x.no+' รอตรวจสอบด้วยมือ เพราะระบบตรวจสลิปอัตโนมัติใช้ไม่ได้'+(v.detail?' ('+v.detail+')':''),'admin')});
   const x=db.topups.find(q=>q.id===id);
-  if(x&&x.status==='approved')toast('เติมเงิน '+money(x.amount)+' สำเร็จ ยอดเงินถูกเพิ่มเข้ากระเป๋าแล้ว','ok');else if(x&&x.status==='rejected')toast('สลิปยังไม่ผ่านการตรวจสอบ: '+x.note,'err');
+  if(x&&x.status==='approved')toast('เติมเงิน '+money(x.amount)+' สำเร็จ ยอดเงินถูกเพิ่มเข้ากระเป๋าแล้ว','ok');else if(x&&x.status==='rejected')toast('สลิปยังไม่ผ่านการตรวจสอบ: '+x.note,'err');else if(x)toast('ส่งสลิปแล้ว รอแอดมินตรวจสอบ','ok');
   render()},
  product(f){const id=f.dataset.id,name=f.name.value.trim(),type=f.type.value,price=parseFloat(f.price.value);if(!name)return toast('ใส่ชื่อสินค้าก่อนนะคะ','err');
   optSync(f);const opts=[];for(const ln of (f.options.value||'').split('\n').map(x=>x.trim()).filter(Boolean)){const pa=ln.split('|'),cd=pa.length>=3?pa.pop().trim():'',pv=parseFloat(pa.length>1?pa.pop():''),nm=pa.join('|').trim();if(!nm||!(pv>=0))return toast('ตัวเลือก "'+(nm||'(ไม่มีชื่อ)')+'" ยังกรอกไม่ครบ กรุณาใส่ทั้งชื่อและราคา หรือกดปุ่ม ✕ เพื่อลบ','err');if(opts.some(o=>o.name===nm))return toast('ชื่อตัวเลือกซ้ำ: '+nm,'err');opts.push({name:nm,price:pv,code:cd})}
@@ -1450,8 +1471,7 @@ const forms={
  contact(f){const v={contactLine:f.contactLine.value.trim(),contactFb:f.contactFb.value.trim(),contactIg:f.contactIg.value.trim()};for(const k in v)if(v[k]&&!/^https?:\/\//i.test(v[k]))return toast('ลิงก์ติดต่อแอดมินต้องขึ้นต้นด้วย http:// หรือ https://','err');if(commit(()=>{const n={...db.settings,...v};delete n.contactLink;delete n.contactText;db.settings=n}))toast('บันทึกช่องทางติดต่อเรียบร้อย','ok');render()},
  ext(f){const o=db.ext||{},g=n=>f[n].value.trim(),tok=g('tgToken')||(o.tg&&o.tg.token)||'',u=g('dcUrl')||(o.dc&&o.dc.url)||'';if(u&&!/^https:\/\//i.test(u))return toast('Discord Webhook URL ต้องขึ้นต้นด้วย https://','err');if(f.tgOn.checked&&(!tok||!g('tgChat')))return toast('เปิด Telegram แล้ว ใส่ Bot Token และ Chat ID ด้วยนะคะ','err');if(f.dcOn.checked&&!u)return toast('เปิด Discord แล้ว ใส่ Webhook URL ด้วยนะคะ','err');
   if(commit(()=>{db.ext={tg:{enabled:f.tgOn.checked,token:tok,chatId:g('tgChat')},dc:{enabled:f.dcOn.checked,url:u}}}))toast('บันทึกการแจ้งเตือนเรียบร้อย','ok');render()},
- api(f){const url=f.url.value.trim();if(url&&!/^https?:\/\//i.test(url))return toast('API URL ต้องขึ้นต้นด้วย http:// หรือ https://','err');
-  if(commit(()=>{db.api={...db.api,enabled:f.enabled.checked,url,key:f.key.value.trim()||(db.api&&db.api.key)||'',secret:f.secret.value.trim()||(db.api&&db.api.secret)||'',status:'none',statusAt:null,statusMsg:'บันทึกแล้ว ยังไม่ได้ทดสอบการเชื่อมต่อ'}})){toast('บันทึกการตั้งค่า API เรียบร้อย','ok');render()}}
+ api(f){if(commit(()=>{db.api={...db.api,enabled:f.enabled.checked,checkReceiver:f.checkReceiver.checked,status:'none',statusAt:null,statusMsg:'บันทึกแล้ว ยังไม่ได้ทดสอบการเชื่อมต่อ'}})){toast('บันทึกการตั้งค่าเรียบร้อย','ok');render()}}
 };
 const ADMIN_FORMS=new Set(['notiMsgs','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext']);
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const h=forms[f.dataset.form];if(!h)return;
