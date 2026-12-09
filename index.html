@@ -465,6 +465,13 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .sn-bbl{color:var(--muted);font-size:.92em}
 .sn-warn{color:var(--err);font-size:.92em}
 .sn-fee{color:var(--muted);font-size:.85em}
+
+.bellb i,.ucnt{background:var(--text)!important;color:var(--surface)!important}
+/* ป้ายสถานะแบบธรรมดา (ไม่มีแถบสี) + แจ้งเตือนกลางจอ โทนเดียว */
+.badge,.badge.ok,.badge.warn,.badge.err,.badge.info,.badge.pre,.badge.sp{background:none!important;color:inherit!important;padding:0!important;border-radius:0!important;font-weight:400!important;font-size:inherit!important}
+.pimg .badge{background:none!important;color:var(--text)!important}
+#toasts,body:not(.isadm) #toasts{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);align-items:center;pointer-events:none;z-index:400}
+.toast,.toast.err,.toast.ok{background:#1f2430;color:#fff;text-align:center;border-radius:14px;padding:.8em 1.3em}
 </style>
 </head>
 <body>
@@ -618,8 +625,8 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
   catch(e){console.error(e);this.ok=false;this.loaded=false;sbBanner('เชื่อมต่อ Supabase ไม่สำเร็จ ('+String(e&&e.message||e).slice(0,160)+') ระบบจะไม่บันทึกข้อมูลเพื่อป้องกันข้อมูลถูกทับ');toast('เชื่อมต่อ Supabase ไม่สำเร็จ: '+(e.message||e),'err')}
   finally{this.booting=false}}};
 function sbBanner(msg){let b=document.getElementById('sbBanner');if(!msg){if(b)b.remove();return}
- if(!b){b=document.createElement('div');b.id='sbBanner';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:300;background:#b42318;color:#fff;padding:10px 14px;font-size:.9rem;display:flex;gap:10px;align-items:center;justify-content:space-between';document.body.appendChild(b)}
- b.innerHTML=`<span>${esc(msg)}</span><button class="btn sm" style="background:#fff;color:#b42318;flex:none" data-act="sbRetry">ลองใหม่</button>`}
+ if(!b){b=document.createElement('div');b.id='sbBanner';b.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);z-index:400;background:#1f2430;color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:.9rem;display:flex;gap:10px;align-items:center;justify-content:space-between';document.body.appendChild(b)}
+ b.innerHTML=`<span>${esc(msg)}</span><button class="btn sm" style="background:#fff;color:#1f2430;flex:none" data-act="sbRetry">ลองใหม่</button>`}
 /* ---------- ข้อมูลสำรอง ---------- */
 async function bakOpen(){const r=await fetch(SB_URL+sb.url+'?id=in.('+sb.bakIds().join(',')+')&select=id,updated_at,store:data->settings->>storeName&order=updated_at.desc',{headers:sb.h()});
  if(!r.ok)throw new Error('Supabase '+r.status);const j=await r.json();
