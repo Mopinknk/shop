@@ -844,8 +844,8 @@ function storeLayout(r){let main;const need=['account','topup','orders'];
   case 'login':main=me?vAccount():vLogin();break;case 'register':main=me?vAccount():vRegister();break;case 'account':main=vAccount(r[1]);break;case 'topup':main=vTopup();break;case 'orders':main=vOrders();break;default:main=`<section class="container page">${empty('ไม่เจอหน้านี้เลย ลองกลับหน้าแรกนะคะ')}<div class="row" style="justify-content:center"><a class="btn primary" href="#/">กลับหน้าแรก</a></div></section>`}
  return (db.settings.announce?`<div class="announce">${esc(db.settings.announce)}</div>`:'')+storeHeader(r)+`<main>${main}</main><footer class="foot"><div class="container">© ${new Date().getFullYear()} ${esc(db.settings.storeName)} • ${/^https?:\/\//i.test(db.settings.footerLink||'')?`<a href="${esc(db.settings.footerLink)}" target="_blank" rel="noopener noreferrer">Make By Mopink Store</a>`:'Make By Mopink Store'}</div></footer>`}
 function pcard(p){const pr=priceFor(p,me),c=catOf(p.categoryId);
- const stock=p.type==='stock'?(p.stock>0?`<span class="ok-t">พร้อมส่ง • เหลือ ${p.stock} ชิ้น</span>`:'<span class="err-t">สินค้าหมด</span>'):`<span class="pre-t">พรีออเดอร์${p.etaDate?' • คาดว่าเข้า '+fday(p.etaDate):''}</span>`;
- return `<a class="pcard" href="#/product/${p.id}"><div class="pimg"><img loading="lazy" src="${imgOf(p)}" alt="${esc(p.name)}">${typeBadge(p.type)}</div><div class="pbody"><small class="muted">${esc(c?c.name:'ไม่ระบุหมวดหมู่')}</small><h4>${esc(p.name)}</h4><div class="price"><b>${p.options&&p.options.length?priceRange(p):money(pr.price)}</b>${pr.price<p.price?`<s>${money(p.price)}</s>`:''}${pr.kind!=='normal'?badge(pr.kind==='agent'?'ราคาตัวแทน':'ราคาพิเศษ','sp'):''}</div><div class="stk">${stock}</div></div></a>`}
+ const n=stockCount(p),stock=p.type==='stock'?(n>0?`<span class="ok-t">พร้อมส่ง • เหลือ ${n} ชิ้น</span>`:'<span class="err-t">สินค้าหมด</span>'):`<span class="pre-t">พรีออเดอร์${p.etaDate?' • คาดว่าเข้า '+fday(p.etaDate):''}</span>`;
+ return `<a class="pcard" href="#/product/${p.id}"${p.type==='stock'&&!n?' style="opacity:.6"':''}><div class="pimg"><img loading="lazy" src="${imgOf(p)}" alt="${esc(p.name)}">${typeBadge(p.type)}</div><div class="pbody"><small class="muted">${esc(c?c.name:'ไม่ระบุหมวดหมู่')}</small><h4>${esc(p.name)}</h4><div class="price"><b>${p.options&&p.options.length?priceRange(p):money(pr.price)}</b>${pr.price<p.price?`<s>${money(p.price)}</s>`:''}${pr.kind!=='normal'?badge(pr.kind==='agent'?'ราคาตัวแทน':'ราคาพิเศษ','sp'):''}</div><div class="stk">${stock}</div></div></a>`}
 function safeUrl(u){u=(u||'').trim();if(!u)return '';if(/^#\//.test(u))return u;if(/^https?:\/\//i.test(u))return u;if(/^[a-z][a-z0-9+.-]*:/i.test(u))return '';if(/^[\w-]+(\.[\w-]+)+(\/|$|\?|#)/i.test(u))return 'https://'+u;return ''}
 function shortcutsHtml(){const l=db.shortcuts.filter(x=>x.active).sort(byOrder);if(!l.length)return '';
  return `<div class="shortcuts">${l.map(x=>{const u=safeUrl(x.url),inner=(x.image?`<img src="${x.image}" alt="${esc(x.title)}" loading="lazy">`:'')+(x.image?'':`<span>${esc(x.title)}</span>`);
@@ -879,10 +879,12 @@ function vCategory(id){const c=db.categories.find(x=>x.id===id);
 function shopFiltered(){const f=ui.shop,q=f.q.trim().toLowerCase();let l=visibleProducts().filter(p=>(!q||p.name.toLowerCase().includes(q)||(p.description||'').toLowerCase().includes(q))&&(!f.cat||p.categoryId===f.cat)&&(!f.type||p.type===f.type));
  const sold=soldMap(),pf=p=>priceFor(p,me).price;
  if(f.sort==='asc')l.sort((a,b)=>pf(a)-pf(b));else if(f.sort==='desc')l.sort((a,b)=>pf(b)-pf(a));else if(f.sort==='name')l.sort((a,b)=>a.name.localeCompare(b.name,'th'));else if(f.sort==='sold')l.sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0));return l}
-function shopListHtml(){const inS=p=>p.type!=='stock'||(p.options&&p.options.length?p.options.some(o=>avail(o)>0):(+p.stock||0)>0);
- const l=shopFiltered().filter(inS);if(!l.length)return empty('หาสินค้าที่ตรงกับที่เลือกไม่เจอเลย ลองปรับตัวกรองดูนะคะ');
- const a=l.filter(p=>p.type==='stock'),b=l.filter(p=>p.type!=='stock');
- return `<div class="pgrid">${a.concat(b).map(pcard).join('')}</div>`}
+function stockCount(p){return p.options&&p.options.length?p.options.reduce((s,o)=>s+avail(o),0):(+p.stock||0)}
+function hasStock(p){return p.type!=='stock'||stockCount(p)>0}
+function shopListHtml(){const l=shopFiltered();if(!l.length)return empty('หาสินค้าที่ตรงกับที่เลือกไม่เจอเลย ลองปรับตัวกรองดูนะคะ');
+ /* แสดงสินค้าทั้งหมด: มีสต๊อกขึ้นก่อน -> พรีออเดอร์ -> สินค้าหมดไว้ท้ายสุด (ลำดับตามตัวเลือกเรียงเดิมในแต่ละกลุ่ม) */
+ const a=l.filter(p=>p.type==='stock'&&hasStock(p)),b=l.filter(p=>p.type!=='stock'),c=l.filter(p=>p.type==='stock'&&!hasStock(p));
+ return `<div class="pgrid">${a.concat(b,c).map(pcard).join('')}</div>`}
 function vProducts(){const f=ui.shop;
  return `<section class="container page"><h1>สินค้าทั้งหมด</h1><div id="shopList">${shopListHtml()}</div></section>`}
 function pqHtml(p,max,price){if(!ui.pq||ui.pq.pid!==p.id)ui.pq={pid:p.id,qty:1};ui.pq.qty=Math.max(1,Math.min(max||1,ui.pq.qty));const q=ui.pq.qty;
