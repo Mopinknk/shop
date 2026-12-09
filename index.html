@@ -509,6 +509,26 @@ const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
 /* ตรวจสลิปผ่าน Supabase Edge Function 'verify-slip' (Slip2Go) — API URL/Secret เก็บเป็น Secret ฝั่ง Supabase ไม่เก็บในหน้าเว็บ */
 const SLIP_FN=SB_URL+'/functions/v1/verify-slip';let slipRaw=null;
 const slipHeaders=()=>({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'});
+/* ---------- สลิปเก็บใน Supabase Storage (bucket 'slips') เก็บแค่ลิงก์ใน db ---------- */
+const SLIP_BUCKET='slips',SLIP_KEEP_DAYS=14,SLIP_PUB=SB_URL+'/storage/v1/object/public/'+SLIP_BUCKET+'/';let maintRan=false;
+const slipPathOf=u=>typeof u==='string'&&u.startsWith(SLIP_PUB)?decodeURIComponent(u.slice(SLIP_PUB.length)):'';
+async function slipUpload(dataUrl){
+ if(!dataUrl||!String(dataUrl).startsWith('data:'))return dataUrl||'';
+ try{const blob=await (await fetch(dataUrl)).blob(),ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg'),d=new Date(),path=d.getFullYear()+pad(d.getMonth()+1)+'/'+uid()+uid()+'.'+ext;
+  const r=await fetch(SB_URL+'/storage/v1/object/'+SLIP_BUCKET+'/'+path,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+(sbAuth.tok()||SB_KEY),'Content-Type':blob.type||'image/jpeg','Cache-Control':'max-age=31536000'},body:blob});
+  if(!r.ok)throw new Error('storage '+r.status);
+  return SLIP_PUB+path}
+ catch(e){console.warn('slip upload failed (เก็บเป็น base64 ชั่วคราว)',e);return dataUrl}}
+/* แอดมินเปิดหลังบ้าน: ย้ายสลิป base64 เก่าไป Storage + ลบสลิปที่เกิน 14 วัน (ไม่ลบรายการที่ยังรอตรวจ) */
+async function slipMaint(){
+ try{const now=Date.now(),lim=SLIP_KEEP_DAYS*864e5,age=t=>now-new Date(t.createdAt).getTime(),tok=sbAuth.tok(),done={},gone=[];
+  for(const t of db.topups.filter(t=>t.slip&&t.slip.startsWith('data:')&&age(t)<=lim)){const u=await slipUpload(t.slip);if(u&&!u.startsWith('data:'))done[t.id]=u}
+  for(const t of db.topups.filter(t=>t.slip&&t.status!=='pending'&&age(t)>lim)){const p=slipPathOf(t.slip);
+   if(p){if(!tok)continue;const r=await fetch(SB_URL+'/storage/v1/object/'+SLIP_BUCKET+'/'+p,{method:'DELETE',headers:{apikey:SB_KEY,Authorization:'Bearer '+tok}});if(!r.ok&&r.status!==404)continue}
+   gone.push(t.id)}
+  if(!Object.keys(done).length&&!gone.length)return;
+  commit(()=>{db.topups.forEach(t=>{if(done[t.id]&&String(t.slip).startsWith('data:'))t.slip=done[t.id];if(gone.includes(t.id)){t.slip='';t.slipExpired=true}})})}
+ catch(e){console.warn('slipMaint',e)}}
 /* UID ของบัญชีเจ้าของร้านใน Supabase Auth (Authentication > Users) — มีสิทธิ์แอดมินเฉพาะ UID ในรายการนี้ */
 const ADMIN_UIDS=['8b90d9dd-a9a7-478b-bdb2-f45610d277c4']; // id ของแถวที่เก็บข้อมูลร้านนี้
 const THEME_DEFAULT={storeName:'MyShop',logo:'',primary:'#6d5efc',secondary:'#ff7a59',bg:'#f6f7fb',surface:'#ffffff',text:'#1f2430',font:'Prompt',fontSize:16,headWeight:700,announce:'',footerLink:'',contactLine:'',contactFb:'',contactIg:'',snow:false,snowLevel:'mid',musicUrl:'',musicVol:40};
@@ -528,7 +548,7 @@ const roleBadge=r=>badge(ROLES[r]||r,r==='admin'?'err':r==='agent'?'pre':'info')
 /* ---------- State ---------- */
 let db=null,me=null,sliderT=null,purchasing=false;
 const imgState={},imgHooks={};
-const ui={shop:{q:'',cat:'',type:'',sort:'rec'},a:{prodQ:'',prodType:'',prodCat:'',ordQ:'',ordType:'',ordStatus:'',memQ:'',memRole:'',memStatus:'',finTab:'all',topQ:'',topStatus:'',txQ:'',txType:'',dayRange:30,metric:'sales'},ordTab:'',nav:false,search:false,side:false,draft:null,buy:null};
+const ui={shop:{q:'',cat:'',type:'',sort:'rec'},a:{prodQ:'',prodType:'',prodCat:'',ordQ:'',ordType:'',ordStatus:'',memQ:'',memRole:'',memStatus:'',finTab:'all',topQ:'',topStatus:'',topLimit:40,txQ:'',txType:'',dayRange:30,metric:'sales'},ordTab:'',nav:false,search:false,side:false,draft:null,buy:null};
 
 /* ---------- Placeholder image ---------- */
 function ph(name){let h=0;for(const ch of String(name||'x'))h=(h*31+ch.charCodeAt(0))%360;
@@ -566,11 +586,11 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
   const j=await r.json();return j[0]||null},
  bakId(n){return '00000000-0000-4000-8000-0000000000'+String(n+1).padStart(2,'0')},
- bakIds(){return Array.from({length:12},(_,i)=>this.bakId(i))},
- /* สำรองข้อมูล: 12 ช่อง หมุนเวียนช่องละ 6 ชม. (ย้อนหลังประมาณ 3 วัน) ช่องหนึ่งเขียนครั้งเดียวต่อรอบ */
- async bak(data){try{const b=Math.floor(Date.now()/21600000);if(b===this.lastBak||!data)return;const id=this.bakId(b%12);
+ bakIds(){return Array.from({length:6},(_,i)=>this.bakId(i))},
+ /* สำรองข้อมูล: 6 ช่อง หมุนเวียนช่องละ 12 ชม. (ย้อนหลังประมาณ 3 วัน) ช่องหนึ่งเขียนครั้งเดียวต่อรอบ */
+ async bak(data){try{const b=Math.floor(Date.now()/43200000);if(b===this.lastBak||!data)return;const id=this.bakId(b%6);
    const c=await fetch(SB_URL+this.url+'?id=eq.'+id+'&select=updated_at',{headers:this.h()});
-   if(c.ok){const j=await c.json();if(j[0]&&Date.parse(j[0].updated_at)>=b*21600000){this.lastBak=b;return}}
+   if(c.ok){const j=await c.json();if(j[0]&&Date.parse(j[0].updated_at)>=b*43200000){this.lastBak=b;return}}
    const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id,data,updated_at:new Date().toISOString()})});
    if(r.ok)this.lastBak=b}catch(e){}},
  async push(){if(this.loaded!==true)return;if(this.pushing){this.dirty=true;return}this.pushing=true;this.dirty=false;
@@ -1069,7 +1089,7 @@ function openMemberView(id){const u=userOf(id);if(!u)return;
 function topRows(pendingOnly){const f=ui.a,q=f.topQ.trim().toLowerCase();
  const l=db.topups.filter(t=>{const u=userOf(t.userId);return(pendingOnly?t.status==='pending':(!f.topStatus||t.status===f.topStatus))&&(!q||t.no.toLowerCase().includes(q)||(u&&(u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q))))}).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  if(!l.length)return empty(pendingOnly?'ไม่มีรายการรอตรวจสอบ ':'ไม่พบรายการเติมเงิน');
- return `<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th>สมาชิก</th><th class="num">จำนวน</th><th>บัญชีที่โอนเข้า</th><th>สลิป</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td>${esc(uname(t.userId))}</td><td class="num"><b>${amtTxt(t)}</b></td><td><small>${esc(t.bankLabel||'-')}</small></td><td>${t.slip?`<img class="thumb" src="${t.slip}" alt="สลิป" data-act="topupReview" data-id="${t.id}" style="cursor:pointer">`:'<small class="muted">ไม่มีรูป</small>'}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.method==='api'?'<br><small class="muted">ตรวจโดย API</small>':''}</td><td><button class="btn sm " data-act="topupReview" data-id="${t.id}">ดู</button></td></tr>`).join('')}</tbody></table></div>`}
+ return `<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th>สมาชิก</th><th class="num">จำนวน</th><th>บัญชีที่โอนเข้า</th><th>สลิป</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.slice(0,f.topLimit||40).map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td>${esc(uname(t.userId))}</td><td class="num"><b>${amtTxt(t)}</b></td><td><small>${esc(t.bankLabel||'-')}</small></td><td>${t.slip?`<img class="thumb" loading="lazy" decoding="async" src="${t.slip}" alt="สลิป" data-act="topupReview" data-id="${t.id}" style="cursor:pointer">`:'<small class="muted">'+(t.slipExpired?'ลบแล้ว (>14 วัน)':'ไม่มีรูป')+'</small>'}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.method==='api'?'<br><small class="muted">ตรวจโดย API</small>':''}</td><td><button class="btn sm " data-act="topupReview" data-id="${t.id}">ดู</button></td></tr>`).join('')}</tbody></table></div>${l.length>(f.topLimit||40)?`<p style="text-align:center;margin:12px 0"><button class="btn sm" data-act="topMore">แสดงเพิ่ม (เหลืออีก ${l.length-(f.topLimit||40)} รายการ)</button></p>`:''}`}
 function txRows(){const f=ui.a,q=f.txQ.trim().toLowerCase();
  const l=db.tx.filter(t=>(!f.txType||t.type===f.txType)&&(!q||uname(t.userId).toLowerCase().includes(q)||t.ref.toLowerCase().includes(q))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,300);
  if(!l.length)return empty('ไม่พบรายการ');
@@ -1088,7 +1108,7 @@ function aFinance(){const f=ui.a,pend=db.topups.filter(t=>t.status==='pending').
 function openTopupReview(id){const t=db.topups.find(x=>x.id===id);if(!t)return;
  const dup=t.slipHash&&db.topups.some(x=>x.id!==t.id&&x.slipHash===t.slipHash&&x.status!=='rejected');
  openModal(`<div class="row between"><h3 style="margin:0">รายการเติมเงิน ${esc(t.no)}</h3><button class="btn sm ghost" data-act="closeModal">✕</button></div>
- <div class="two" style="margin-top:12px"><div>${t.slip?`<img src="${t.slip}" alt="สลิป" style="border-radius:12px;border:1px solid var(--line);max-height:60vh;margin:auto">`:empty('ไม่มีรูปสลิป (ข้อมูลตัวอย่าง)')}</div><div>
+ <div class="two" style="margin-top:12px"><div>${t.slip?`<img src="${t.slip}" alt="สลิป" style="border-radius:12px;border:1px solid var(--line);max-height:60vh;margin:auto">`:empty(t.slipExpired?'สลิปถูกลบอัตโนมัติ (เกิน 14 วัน)':'ไม่มีรูปสลิป (ข้อมูลตัวอย่าง)')}</div><div>
  <table><tbody><tr><th>สมาชิก</th><td>${esc(uname(t.userId))}</td></tr><tr><th>จำนวนเงิน</th><td><b>${amtTxt(t)}</b></td></tr><tr><th>บัญชีที่โอนเข้า</th><td>${esc(t.bankLabel||'-')}</td></tr><tr><th>วันที่แจ้ง</th><td>${fdate(t.createdAt)}</td></tr><tr><th>สถานะ</th><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}</td></tr>${t.apiMsg?`<tr><th>ผลตรวจ API</th><td>${esc(t.apiMsg)}</td></tr>`:''}${t.apiDetail?`<tr><th>รายละเอียดระบบ</th><td>${esc(t.apiDetail)}</td></tr>`:''}${t.note?`<tr><th>หมายเหตุ</th><td>${esc(t.note)}</td></tr>`:''}${t.reviewedAt?`<tr><th>ดำเนินการโดย</th><td>${esc(t.reviewedBy)} • ${fdate(t.reviewedAt)}</td></tr>`:''}</tbody></table>
 </div></div>`,true)}
 /* ---- Appearance ---- */
@@ -1167,7 +1187,8 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
  document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
- const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000)}
+ const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000);
+ if(!maintRan&&isAdmin()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
 window.addEventListener('hashchange',()=>{ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.closest&&e.target.closest('.optrow')){e.preventDefault();const box=e.target.closest('.optbox'),rows=box.querySelectorAll('.optrow'),last=rows[rows.length-1];if(e.target.classList.contains('oname')){e.target.closest('.optrow').querySelector('.oprice').focus()}else if(e.target.closest('.optrow')===last){if(last.querySelector('.oname').value.trim()){const b=box.querySelector('[data-act=optAdd]');b.click()}}else{e.target.closest('.optrow').nextElementSibling.querySelector('.oname').focus()}}});
@@ -1187,7 +1208,7 @@ const acts={
   pushTest:async el=>{const ok=await pushFx.q('ทดสอบแจ้งเตือน ถ้าเห็นข้อความนี้แสดงว่าใช้งานได้แล้ว',el.dataset.who);toast(ok?'ใส่คิวแล้ว รอไม่เกิน 1 นาที':'ใส่คิวไม่สำเร็จ (ตาราง notif_queue ไม่รับข้อมูล)',ok?'ok':'err')},
  overlay(el,e){if(e.target===el)closeModal()},closeModal(){closeModal()},
  nav(el){nav(el.dataset.to)},
- toggleNav(){ui.nav=!ui.nav;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
+ toggleNav(){ui.nav=!ui.nav;render()},topMore(){ui.a.topLimit=(ui.a.topLimit||40)+40;render()},sbRetry(){return sb.boot()},bakOpen(){return bakOpen()},bakRestore(el){return bakRestore(el.dataset.id)},contactOpen(){ui.nav=false;render();openContact()},optAdd:A(el=>{const box=el.closest('.optbox'),w=box.querySelector('#optRows');w.insertAdjacentHTML('beforeend',optRow('',''));const r=w.lastElementChild;r.querySelector('.oname').focus();optSync(box)}),optDel:A(el=>{const box=el.closest('.optbox');el.closest('.optrow').remove();optSync(box)}),toggleUmenu(el,e){const m=el.closest('.umenu');if(m)m.classList.toggle('open')},toggleSearch(){ui.search=!ui.search;const f=$('.hsearch');if(f){f.hidden=!ui.search;if(ui.search&&f.q)f.q.focus()}},toggleSide(){ui.side=!ui.side;render()},
  logout(){try{localStorage.removeItem(SES)}catch(e){}sbAuth.out();toast('แล้วพบกันใหม่นะคะ');nav('')},
  slide(el){const h=$('#hero');slideTo((+h.dataset.i||0)+ +el.dataset.d);clearInterval(sliderT)},slideTo(el){slideTo(+el.dataset.i);clearInterval(sliderT)},
  goCat(el){nav('category/'+el.dataset.id)},
@@ -1418,8 +1439,8 @@ const forms={
  async topup(f){const btn=$('button.primary',f);if(btn.disabled)return;const amount=0,bank=db.banks.find(b=>b.id===(f.bankId&&f.bankId.value)&&b.active);const slip=imgState.slip;
   if(!bank)return toast('เลือกบัญชีที่โอนเงินก่อนนะคะ','err');if(!slip)return toast('แนบรูปสลิปการโอนด้วยนะคะ','err');
   const hash=slipHash(slip);if(db.topups.some(t=>t.slipHash===hash&&t.status!=='rejected'))return toast('สลิปนี้เคยใช้แจ้งเติมเงินไปแล้วนะคะ (สลิปซ้ำ)','err');
-  btn.disabled=true;btn.textContent='กำลังส่งและตรวจสอบสลิป...';let id=null;
-  if(!commit(()=>{const t=newTopup(userOf(me.id),amount,bank,slip,hash,new Date().toISOString());id=t.id})){btn.disabled=false;btn.textContent='ส่งสลิปเพื่อเติมเงิน';return}
+  btn.disabled=true;btn.textContent='กำลังส่งและตรวจสอบสลิป...';let id=null;const slipUrl=await slipUpload(slip);
+  if(!commit(()=>{const t=newTopup(userOf(me.id),amount,bank,slipUrl,hash,new Date().toISOString());id=t.id})){btn.disabled=false;btn.textContent='ส่งสลิปเพื่อเติมเงิน';return}
   const v=await verifySlip(db.topups.find(x=>x.id===id),slipRaw);slipRaw=null;
   commit(()=>{const x=db.topups.find(q=>q.id===id);if(v.amount>0)x.amount=r2(v.amount);if(v.transRef)x.transRef=v.transRef;x.apiMsg=v.msg||'';x.apiDetail=v.detail||'';
    if(v.state==='ok'&&v.transRef&&db.topups.some(q=>q.id!==id&&q.transRef===v.transRef&&q.status==='approved')){v.state='invalid';v.msg='สลิปนี้เคยถูกใช้เติมเงินแล้ว (สลิปซ้ำ)';x.apiMsg=v.msg}
