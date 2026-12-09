@@ -1117,6 +1117,7 @@ function aStaff(){const l=db.users.filter(u=>u.role==='staff').sort((a,b)=>a.cre
  return `<div class="card"><div class="row between" style="margin-bottom:12px"><span class="muted">เจ้าของร้านเท่านั้นที่เพิ่มผู้ช่วยและตั้งสิทธิ์ได้ ผู้ช่วยเข้าสู่ระบบที่หน้าเข้าสู่ระบบปกติด้วยอีเมล/เบอร์โทรและรหัสผ่านที่ตั้งไว้</span><button class="btn primary" data-act="staffNew">เพิ่มผู้ช่วยแอดมิน</button></div>${l.length?`<div class="tw"><table><thead><tr><th>ชื่อ</th><th>อีเมล / โทร</th><th>สิทธิ์</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(u=>`<tr><td><b>${esc(u.name)}</b><br><small class="muted">สร้าง ${fday(u.createdAt)}</small></td><td>${esc(u.email||'-')}<br><small class="muted">${esc(u.phone||'-')}</small></td><td><small>${esc(permText(u))}</small></td><td>${badge(u.status==='active'?'ใช้งาน':'ระงับ',u.status==='active'?'ok':'err')}</td><td><button class="btn sm" data-act="staffEdit" data-id="${u.id}">แก้ไขสิทธิ์</button></td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีผู้ช่วยแอดมิน กด "เพิ่มผู้ช่วยแอดมิน" เพื่อเริ่มต้น')}</div>`}
 function openStaffForm(id){const u=id?userOf(id):null,d=u||{name:'',email:'',phone:'',status:'active',perms:{}},p=d.perms||{};
  openModal(`<h3>${u?'แก้ไขผู้ช่วยแอดมิน':'เพิ่มผู้ช่วยแอดมิน'}</h3><form data-form="staff" data-id="${u?u.id:''}" class="fgrid">
+ ${u?'':`<label class="full">เลือกจากรายชื่อสมาชิกที่มีอยู่ (ไม่บังคับ) — บัญชีเดิม รหัสผ่านเดิม และประวัติการซื้อจะยังอยู่ครบ<select name="fromId" data-change="staffPick"><option value="">— สร้างบัญชีใหม่ —</option>${db.users.filter(x=>(x.role==='member'||x.role==='agent')&&x.status==='active').sort((a,b)=>a.name.localeCompare(b.name,'th')).map(x=>`<option value="${x.id}">${esc(x.name)} • ${esc(x.email||x.phone||'-')}</option>`).join('')}</select></label>`}
  <label class="full">ชื่อ *<input name="name" required maxlength="80" value="${esc(d.name)}"></label>
  <label>อีเมล (ใช้เข้าสู่ระบบ)<input name="email" type="email" value="${esc(d.email)}"></label>
  <label>เบอร์โทรศัพท์ (ใช้เข้าสู่ระบบได้)<input name="phone" maxlength="20" value="${esc(d.phone)}"></label>
@@ -1349,6 +1350,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 
 /* ---------- change handlers ---------- */
 const chg={
+ staffPick:AO(el=>{const f=el.closest('form'),u=userOf(el.value);if(u){f.name.value=u.name||'';f.email.value=u.email||'';f.phone.value=u.phone||''}f.password.required=!u;f.password.placeholder=u?'เว้นว่าง = ใช้รหัสผ่านเดิมของสมาชิก':''}),
  accSel:A(el=>{const sel=accSelFree(),i=sel.indexOf(el.dataset.id);if(el.checked&&i<0)sel.push(el.dataset.id);if(!el.checked&&i>=0)sel.splice(i,1);accRefresh()}),
  sendProd:A(el=>{ui.send.pid=el.value;ui.send.oid='';ui.send.dest={};openSend()}),sendOpt:A(el=>{ui.send.oid=el.value;ui.send.dest={};openSend()}),
  sendDProd:A(el=>{ui.send.dest[el.dataset.id]={pid:el.value,oid:''};openSend()}),sendDOpt:A(el=>{ui.send.dest[el.dataset.id]={pid:sendDest(el.dataset.id).pid,oid:el.value};openSend()}),
@@ -1469,13 +1471,14 @@ async function testApi(){const f=$('#apiform');if(!f)return;
 
 /* ---------- Form handlers ---------- */
 const forms={
- staff(f){const id=f.dataset.id,name=f.name.value.trim(),email=f.email.value.trim().toLowerCase(),phone=f.phone.value.trim(),pw=f.password.value,ph=x=>String(x||'').replace(/[\s-]/g,'');
+ staff(f){const id=f.dataset.id,fromId=(f.fromId&&f.fromId.value)||'',name=f.name.value.trim(),email=f.email.value.trim().toLowerCase(),phone=f.phone.value.trim(),pw=f.password.value,ph=x=>String(x||'').replace(/[\s-]/g,'');
   if(!name)return toast('ใส่ชื่อผู้ช่วยแอดมินก่อนนะคะ','err');if(!email&&!phone)return toast('ใส่อีเมลหรือเบอร์โทรอย่างน้อย 1 อย่างสำหรับเข้าสู่ระบบนะคะ','err');
-  if(email&&db.users.some(u=>u.id!==id&&(u.email||'').toLowerCase()===email))return toast('อีเมลนี้มีคนใช้แล้วนะคะ','err');
-  if(phone&&db.users.some(u=>u.id!==id&&ph(u.phone)===ph(phone)))return toast('เบอร์โทรนี้มีคนใช้แล้วนะคะ','err');
-  if(!id&&!pw)return toast('กรุณากรอกรหัสผ่านนะคะ','err');if(pw&&pw.length<6)return toast('ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษรนะคะ','err');
+  if(email&&db.users.some(u=>u.id!==(id||fromId)&&(u.email||'').toLowerCase()===email))return toast('อีเมลนี้มีคนใช้แล้วนะคะ','err');
+  if(phone&&db.users.some(u=>u.id!==(id||fromId)&&ph(u.phone)===ph(phone)))return toast('เบอร์โทรนี้มีคนใช้แล้วนะคะ','err');
+  if(!id&&!fromId&&!pw)return toast('กรุณากรอกรหัสผ่านนะคะ','err');if(pw&&pw.length<6)return toast('ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษรนะคะ','err');
   const perms={};PERM_SECS.forEach(([k])=>{const v=f['p_'+k].value;if(v)perms[k]=v});PERM_FLAGS.forEach(([k])=>{if(f['x'+k].checked)perms[k]=true});
   if(commit(()=>{if(id){const u=userOf(id);if(!u||u.role!=='staff')throw new Error('ไม่พบผู้ช่วยแอดมิน');Object.assign(u,{name,email,phone,status:f.status.value,perms});if(pw)u.pass=pwHash(pw)}
+   else if(fromId){const u=userOf(fromId);if(!u||(u.role!=='member'&&u.role!=='agent'))throw new Error('เลือกได้เฉพาะสมาชิกหรือตัวแทนเท่านั้น');Object.assign(u,{name,email,phone,role:'staff',status:f.status.value,perms});if(pw)u.pass=pwHash(pw)}
    else db.users.push({id:uid(),name,email,phone,pass:pwHash(pw),role:'staff',level:'',status:f.status.value,balance:0,perms,createdAt:new Date().toISOString()})})){closeModal();toast('บันทึกผู้ช่วยแอดมินเรียบร้อย','ok');render()}},
  notiMsgs(f){if(commit(()=>{const o={};MSGS.forEach(m=>{const t=f['m_'+m.id].value.trim();if(t&&t!==m.def)o[m.id]=t});const pt=f.pushTitle.value.trim();if(pt)o.pushTitle=pt;db.notifyMsgs=o}))toast('บันทึกข้อความแจ้งเตือนแล้ว','ok');render()},
  stockEdit(f){const id=f.dataset.id,iid=f.dataset.i,l=parseItems(f.text.value);if(!l.length)return toast('กรอกข้อมูลสินค้าก่อนนะคะ','err');if(commit(()=>{const p=prodOf(id),ar=itemsOf(p,f.dataset.o);const k=ar.findIndex(x=>x.id===iid);if(k<0||ar[k].sold)throw new Error('แก้ไขชิ้นที่ขายแล้วไม่ได้');ar[k].text=l[0];ar.splice(k+1,0,...l.slice(1).map(t=>({id:uid(),text:t,sold:false,orderId:''})));syncStock(p)}))toast(l.length>1?'บันทึกแล้ว และแยกเพิ่มอีก '+(l.length-1)+' ชิ้น':'แก้ไขรายการสต๊อกแล้ว','ok');render();openStock(id,'',f.dataset.o)},
