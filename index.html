@@ -485,7 +485,7 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #splash .sp{width:34px;height:34px;border-radius:50%;border:3px solid color-mix(in srgb,var(--primary,#f5a) 25%,transparent);border-top-color:var(--primary,#f5a);animation:spn .8s linear infinite}
 #splash b{font-size:1.05rem;color:var(--text,#222)}
 @keyframes spn{to{transform:rotate(360deg)}}
-.cf-ts{min-height:65px;margin:2px 0}
+.cf-ts{min-height:65px;width:100%;margin:2px 0}.cf-ts iframe{max-width:100%}
 </style>
 </head>
 <body>
@@ -648,7 +648,7 @@ let splashT=null;
 let tsState='idle';
 function tsMount(){const els=[...document.querySelectorAll('.cf-ts:not([data-m])')];if(!els.length)return;
  if(!TS_SITEKEY)return;
- if(window.turnstile){els.forEach(el=>{el.dataset.m='1';try{el._wid=window.turnstile.render(el,{sitekey:TS_SITEKEY,language:'th',theme:'auto',size:'flexible',callback:t=>{el.dataset.tok=t},'expired-callback':()=>{el.dataset.tok=''},'error-callback':()=>{el.dataset.tok='';tsState='error'}})}catch(e){tsState='error'}});return}
+ if(window.turnstile){els.forEach(el=>{el.dataset.m='1';try{el._wid=window.turnstile.render(el,{sitekey:TS_SITEKEY,language:'th',theme:'light',size:'flexible',appearance:'always',callback:t=>{el.dataset.tok=t},'expired-callback':()=>{el.dataset.tok=''},'error-callback':()=>{el.dataset.tok='';tsState='error'}})}catch(e){tsState='error'}});return}
  if(tsState==='idle'){tsState='loading';const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>{tsState='ready';tsMount()};sc.onerror=()=>{tsState='error'};document.head.appendChild(sc)}}
 async function tsGate(f){
  const el=f.querySelector('.cf-ts');if(!el||!TS_SITEKEY)return true;
