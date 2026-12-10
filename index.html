@@ -154,6 +154,10 @@ td.num,th.num{text-align:right}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
 @media(max-width:600px){.pgrid{grid-template-columns:repeat(2,1fr);gap:10px}}
 .pcard{background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--primary) 5%,var(--surface)));border:1px solid var(--line);border-top:5px solid var(--primary);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;transition:.2s}
+.pcard.soldout{background:#f2f2f3;border-color:#dcdcdf;border-top-color:#9b9ba1}
+.pcard.soldout .pimg,.pcard.soldout .pbody>*:not(.pact){filter:grayscale(1)}
+.pcard.soldout .pimg{opacity:.8}
+.pcard.soldout .pbtn.main{pointer-events:none}
 .pcard:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(0,0,0,.10)}
 .pimg{position:relative;display:block;aspect-ratio:1/1;background:var(--soft)}
 .pimg img{width:100%;height:100%;object-fit:cover}
@@ -168,13 +172,15 @@ td.num,th.num{text-align:right}
 .price s{color:var(--muted);font-size:.9em}
 .pact{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;padding-top:6px}
 .pbtn{display:flex;align-items:center;justify-content:center;padding:.75em .4em;border-radius:16px;border:1.5px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:800;font-size:1rem;text-align:center}
-.pbtn.main{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.pbtn.dis{background:var(--soft);border-color:var(--line);color:var(--muted);pointer-events:none}
+.pbtn.main{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .pbtn:hover{filter:brightness(.96)}
 /* หิมะละลายบนปุ่มการ์ดสินค้า (แสดงเมื่อเปิดเอฟเฟกต์หิมะ) */
-.snowon .pbtn{position:relative;overflow:hidden;border:2.5px solid #fff;padding-top:1.45em;box-shadow:0 3px 8px color-mix(in srgb,var(--primary) 22%,transparent)}
-.snowon .pbtn::before{content:'';position:absolute;left:0;right:0;top:0;height:22px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.65' stop-color='%23ffffff'/><stop offset='1' stop-color='%23eef3fc'/></linearGradient></defs><path d='M0 0H100V9C100 14.4 86 14.4 86 9C86 17.1 71 17.1 71 9C71 13.7 58 13.7 58 9C58 17.8 42 17.8 42 9C42 14.4 29 14.4 29 9C29 17.1 14 17.1 14 9C14 14.4 0 14.4 0 9Z' fill='url(%23g)'/></svg>") center top/100% 100% no-repeat;filter:drop-shadow(0 1.5px 1.5px rgba(90,110,160,.22))}
-.snowon .pbtn.dis::before{display:none}
-.snowon .pbtn.dis{border-color:var(--line);box-shadow:none;padding-top:.75em}
+.snowon .pbtn{position:relative}
+.snowon .pbtn::before,.snowon .pbtn::after{content:'';position:absolute;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 0C10.8 6 14 9.2 20 10C14 10.8 10.8 14 10 20C9.2 14 6 10.8 0 10C6 9.2 9.2 6 10 0Z' fill='%23ffffff'/></svg>") center/contain no-repeat;filter:drop-shadow(0 0 2px rgba(60,40,80,.35));animation:pbtw 3.4s ease-in-out infinite}
+.snowon .pbtn::before{width:11px;height:11px;top:8px;right:12%}
+.snowon .pbtn::after{width:7px;height:7px;bottom:9px;left:11%;animation-delay:1.5s}
+@keyframes pbtw{0%,100%{opacity:.35;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.snowon .pbtn::before,.snowon .pbtn::after{animation:none;opacity:.9}}
 
 @media(max-width:600px){.pbody{padding:10px}.pbody h4{font-size:1rem}.pbtn{font-size:.85rem;border-radius:14px;white-space:nowrap;padding-left:.2em;padding-right:.2em}.price b{font-size:1.25em}.pact{gap:6px}}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
@@ -986,7 +992,7 @@ function storeLayout(r){let main;const need=['account','topup','orders'];
 function pcard(p){const pr=priceFor(p,me),c=catOf(p.categoryId),sm=ui._sm||(ui._sm=soldMap()),sold=sm[p.id]||0,n=stockCount(p),out=p.type==='stock'&&!n,href='#/product/'+p.id;
  const stk=p.type==='stock'?(n>0?`<span class="pchip ok">เหลือ ${n} ชิ้น</span>`:'<span class="pchip off">สินค้าหมด</span>'):`<span class="pchip pre">พรีออเดอร์</span>`;
  const sub=p.type==='stock'?(sold?`<span class="psold">· ขายแล้ว ${sold} ชิ้น</span>`:''):(p.etaDate?`<span class="psold">· คาดว่าเข้า ${fday(p.etaDate)}</span>`:'');
- return `<div class="pcard"${out?' style="opacity:.7"':''}><a class="pimg" href="${href}" aria-label="${esc(p.name)}"><img loading="lazy" src="${imgOf(p)}" alt="${esc(p.name)}">${c?`<span class="ptag">${esc(c.name)}</span>`:''}</a><div class="pbody"><a class="ptitle" href="${href}"><h4>${esc(p.name)}</h4></a><div class="pmeta">${stk}${sub}</div><div class="price"><b>${p.options&&p.options.length?priceRange(p):money(pr.price)}</b>${pr.price<p.price?`<s>${money(p.price)}</s>`:''}${pr.kind!=='normal'?badge(pr.kind==='agent'?'ราคาตัวแทน':'ราคาพิเศษ','sp'):''}</div><div class="pact"><a class="pbtn main${out?' dis':''}" href="${href}">${out?'สินค้าหมด':p.type==='stock'?'ซื้อทันที':'สั่งจอง'}</a><a class="pbtn" href="${href}">รายละเอียด</a></div></div></div>`}
+ return `<div class="pcard${out?' soldout':''}"><a class="pimg" href="${href}" aria-label="${esc(p.name)}"><img loading="lazy" src="${imgOf(p)}" alt="${esc(p.name)}">${c?`<span class="ptag">${esc(c.name)}</span>`:''}</a><div class="pbody"><a class="ptitle" href="${href}"><h4>${esc(p.name)}</h4></a><div class="pmeta">${stk}${sub}</div><div class="price"><b>${p.options&&p.options.length?priceRange(p):money(pr.price)}</b>${pr.price<p.price?`<s>${money(p.price)}</s>`:''}${pr.kind!=='normal'?badge(pr.kind==='agent'?'ราคาตัวแทน':'ราคาพิเศษ','sp'):''}</div><div class="pact"><a class="pbtn main" href="${href}">${out?'สินค้าหมด':p.type==='stock'?'ซื้อทันที':'สั่งจอง'}</a><a class="pbtn" href="${href}">รายละเอียด</a></div></div></div>`}
 function safeUrl(u){u=(u||'').trim();if(!u)return '';if(/^#\//.test(u))return u;if(/^https?:\/\//i.test(u))return u;if(/^[a-z][a-z0-9+.-]*:/i.test(u))return '';if(/^[\w-]+(\.[\w-]+)+(\/|$|\?|#)/i.test(u))return 'https://'+u;return ''}
 function shortcutsHtml(){const l=db.shortcuts.filter(x=>x.active).sort(byOrder);if(!l.length)return '';
  return `<div class="shortcuts">${l.map(x=>{const u=safeUrl(x.url),inner=(x.image?`<img src="${x.image}" alt="${esc(x.title)}" loading="lazy">`:'')+(x.image?'':`<span>${esc(x.title)}</span>`);
