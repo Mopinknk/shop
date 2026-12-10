@@ -528,7 +528,7 @@ const LS='myshop_demo_db_v1',SES='myshop_demo_session_v1';
 /* ---------- Cloudflare Turnstile (ยืนยันว่าไม่ใช่บอท) ----------
    TS_SITEKEY = Site Key จริงจาก dash.cloudflare.com > Turnstile (Secret Key ห้ามใส่ในไฟล์นี้)
    TS_SERVER=true เมื่อ deploy Edge Function 'verify-turnstile' แล้ว (ตรวจ token ฝั่งเซิร์ฟเวอร์ ซึ่งเป็นการป้องกันจริง) */
-const TS_SITEKEY='0x4AAAAAAGom7W20ljBZez89',TS_SERVER=false,TS_FN='https://epowmjuksxlduzpvniyf.supabase.co/functions/v1/verify-turnstile';
+const TS_SITEKEY='0x4AAAAAAGom7W20ljBZez89',TS_SERVER=true,TS_FN='https://epowmjuksxlduzpvniyf.supabase.co/functions/v1/verify-turnstile';
 const SB_URL='https://epowmjuksxlduzpvniyf.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwb3dtanVrc3hsZHV6cHZuaXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNjAyNDcsImV4cCI6MjExMTgzNjI0N30.5a-4pSBfPcnD9-_d6rhC5G5kZx-A27BcYBUnUAyXE9U'; // anon key (เปิดเผยฝั่งเบราว์เซอร์ได้ แต่ต้องตั้ง RLS)
 const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
