@@ -2,6 +2,8 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://epowmjuksxlduzpvniyf.supabase.co" crossorigin>
+<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MONALI SHOP</title>
 <meta name="description" content="ยินดีต้อนรับ — เว็บไซต์พร้อมให้บริการ กดสั่งซื้อได้ตลอด 24 ชม.">
@@ -477,9 +479,17 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .pimg .badge{background:none!important;color:var(--text)!important}
 #toasts,body:not(.isadm) #toasts{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);align-items:center;pointer-events:none;z-index:400}
 .toast,.toast.err,.toast.ok{background:#1f2430;color:#fff;text-align:center;border-radius:14px;padding:.8em 1.3em}
+
+#splash{position:fixed;inset:0;z-index:500;background:var(--bg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .25s}
+#splash.out{opacity:0;pointer-events:none}
+#splash .sp{width:34px;height:34px;border-radius:50%;border:3px solid color-mix(in srgb,var(--primary,#f5a) 25%,transparent);border-top-color:var(--primary,#f5a);animation:spn .8s linear infinite}
+#splash b{font-size:1.05rem;color:var(--text,#222)}
+@keyframes spn{to{transform:rotate(360deg)}}
+.cf-ts{min-height:65px;margin:2px 0}
 </style>
 </head>
 <body>
+<div id="splash"><div class="sp"></div><b id="splashName">MONALI SHOP</b></div>
 <div id="app"></div>
 <div id="modalRoot"></div>
 <div id="toasts"></div>
@@ -515,6 +525,10 @@ let seedR=11;const rnd=()=>(seedR=(seedR*16807)%2147483647)/2147483647;
 /* ---------- Constants ---------- */
 const LS='myshop_demo_db_v1',SES='myshop_demo_session_v1';
 /* ---------- Supabase config ---------- */
+/* ---------- Cloudflare Turnstile (ยืนยันว่าไม่ใช่บอท) ----------
+   TS_SITEKEY = Site Key จริงจาก dash.cloudflare.com > Turnstile (Secret Key ห้ามใส่ในไฟล์นี้)
+   TS_SERVER=true เมื่อ deploy Edge Function 'verify-turnstile' แล้ว (ตรวจ token ฝั่งเซิร์ฟเวอร์ ซึ่งเป็นการป้องกันจริง) */
+const TS_SITEKEY='0x4AAAAAAGom7W20ljBZez89',TS_SERVER=false,TS_FN='https://epowmjuksxlduzpvniyf.supabase.co/functions/v1/verify-turnstile';
 const SB_URL='https://epowmjuksxlduzpvniyf.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwb3dtanVrc3hsZHV6cHZuaXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNjAyNDcsImV4cCI6MjExMTgzNjI0N30.5a-4pSBfPcnD9-_d6rhC5G5kZx-A27BcYBUnUAyXE9U'; // anon key (เปิดเผยฝั่งเบราว์เซอร์ได้ แต่ต้องตั้ง RLS)
 const SB_ROW='8b90d9dd-a9a7-478b-bdb2-f45610d277c4';
@@ -621,14 +635,29 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
   finally{this.pushing=false;if(this.dirty)this.sched()}},
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
  async boot(){if(this.booting)return;this.booting=true;
-  try{await sbAuth.fresh();const row=await this.pull();
+  try{const [,row]=await Promise.all([sbAuth.fresh().catch(()=>{}),this.pull()]);
    if(row&&row.data&&row.data.v===1){const oa=row.data.api||{},need=!row.data.demoPurged||!!((oa.key||oa.secret||oa.url)&&sbAuth.tok&&sbAuth.tok());db=migrate(row.data);this.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}this.ok=true;this.loaded=true;sbBanner('');try{render()}catch(e){console.error(e);toast('แสดงผลหน้าเว็บผิดพลาด: '+String(e&&e.message||e).slice(0,160),'err')}sbAuth.verify();this.bak(row.data);if(need)await this.push()}
    else if(!row){this.ok=true;
     if(await confirmBox('ยังไม่พบข้อมูลร้านบน Supabase ต้องการสร้างข้อมูลใหม่จากเครื่องนี้ใช่ไหม? (ถ้าเคยมีข้อมูลอยู่แล้ว ให้กดยกเลิกแล้วตรวจที่ Supabase ก่อน)','สร้างข้อมูลใหม่')){this.loaded=true;sbBanner('');await this.push()}
     else{this.loaded=false;sbBanner('ยังไม่มีข้อมูลร้านบน Supabase ระบบจึงไม่บันทึกข้อมูลใดๆ')}}
    else{this.loaded=false;sbBanner('ข้อมูลบน Supabase อยู่ในรูปแบบที่ไม่รู้จัก ระบบจึงไม่บันทึกทับ')}}
   catch(e){console.error(e);this.ok=false;this.loaded=false;sbBanner('เชื่อมต่อ Supabase ไม่สำเร็จ ('+String(e&&e.message||e).slice(0,160)+') ระบบจะไม่บันทึกข้อมูลเพื่อป้องกันข้อมูลถูกทับ');toast('เชื่อมต่อ Supabase ไม่สำเร็จ: '+(e.message||e),'err')}
-  finally{this.booting=false}}};
+  finally{this.booting=false;hideSplash()}}};
+/* หน้าโหลดตอนเปิดเว็บ: รอข้อมูลจริงจาก Supabase ก่อนค่อยแสดงหน้าร้าน ไม่โชว์หน้าเก่า/หน้าว่างแล้วเด้งเปลี่ยน */
+let splashT=null;
+let tsState='idle';
+function tsMount(){const els=[...document.querySelectorAll('.cf-ts:not([data-m])')];if(!els.length)return;
+ if(!TS_SITEKEY)return;
+ if(window.turnstile){els.forEach(el=>{el.dataset.m='1';try{el._wid=window.turnstile.render(el,{sitekey:TS_SITEKEY,language:'th',theme:'auto',size:'flexible',callback:t=>{el.dataset.tok=t},'expired-callback':()=>{el.dataset.tok=''},'error-callback':()=>{el.dataset.tok='';tsState='error'}})}catch(e){tsState='error'}});return}
+ if(tsState==='idle'){tsState='loading';const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>{tsState='ready';tsMount()};sc.onerror=()=>{tsState='error'};document.head.appendChild(sc)}}
+async function tsGate(f){
+ const el=f.querySelector('.cf-ts');if(!el||!TS_SITEKEY)return true;
+ if(tsState==='error'&&!TS_SERVER)return true;/* โหลด Cloudflare ไม่ได้ (เช่น AdBlock) ไม่ล็อกผู้ใช้ออก ถ้ายังไม่เปิดตรวจฝั่งเซิร์ฟเวอร์ */
+ const tok=el.dataset.tok;if(!tok){toast('กรุณารอให้ระบบตรวจสอบเสร็จก่อนนะคะ (Cloudflare)','err');return false}
+ const reset=()=>{el.dataset.tok='';try{window.turnstile.reset(el._wid)}catch(e){}};
+ if(TS_SERVER&&TS_FN){try{const r=await fetch(TS_FN,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:tok})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success){reset();toast('ตรวจสอบ Cloudflare ไม่ผ่าน กรุณาลองใหม่นะคะ','err');return false}}catch(e){reset();toast('ตรวจสอบ Cloudflare ไม่สำเร็จ กรุณาลองใหม่นะคะ','err');return false}}
+ setTimeout(reset,0);return true}
+function hideSplash(){const el=document.getElementById('splash');if(!el)return;clearTimeout(splashT);if(sb.loaded!==true){try{render()}catch(e){console.error(e)}}el.classList.add('out');setTimeout(()=>el.remove(),300)}
 function sbBanner(msg){let b=document.getElementById('sbBanner');if(!msg){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.id='sbBanner';b.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);z-index:400;background:#1f2430;color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:.9rem;display:flex;gap:10px;align-items:center;justify-content:space-between';document.body.appendChild(b)}
  b.innerHTML=`<span>${esc(msg)}</span><button class="btn sm" style="background:#fff;color:#1f2430;flex:none" data-act="sbRetry">ลองใหม่</button>`}
@@ -948,11 +977,11 @@ function vProduct(id){const p=prodOf(id);if(!p||!p.active||!catActive(p.category
   <div class="row" style="margin-top:14px">${me?`<button class="btn primary" data-act="openBuy" data-id="${p.id}" data-o="${sel?sel.id:''}" ${out?'disabled':''}>${out?'สินค้าหมด':(p.type==='preorder'?'สั่งพรีออเดอร์':'สั่งซื้อสินค้า')}</button>`:`<a class="btn primary" href="#/login">เข้าสู่ระบบเพื่อสั่งซื้อ</a>`}<a class="btn" href="#/products">← กลับ</a></div>
  ${me?`<p class="muted" style="margin-top:12px">ยอดเงินในกระเป๋าของคุณ: <b>${money(me.balance)}</b></p>`:''}</div></div></section>`}
 function vLogin(msg){return `<section class="container page"><div class="card authbox"><h2>เข้าสู่ระบบ</h2>${msg?`<p class="muted">${esc(msg)}</p>`:''}
- <form data-form="login" class="fgrid" style="grid-template-columns:1fr"><label>อีเมลหรือเบอร์โทร<input name="email" type="text" required autocomplete="username"></label><label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><button class="btn primary block">เข้าสู่ระบบ</button></form>
+ <form data-form="login" class="fgrid" style="grid-template-columns:1fr"><label>อีเมลหรือเบอร์โทร<input name="email" type="text" required autocomplete="username"></label><label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label><div class="cf-ts"></div><button class="btn primary block">เข้าสู่ระบบ</button></form>
  <p style="text-align:center">ยังไม่มีบัญชี? <a href="#/register" style="color:var(--primary)">สมัครสมาชิก</a></p>
  </div></section>`}
 function vRegister(){return `<section class="container page"><div class="card authbox"><h2>สมัครสมาชิก</h2>
- <form data-form="register" class="fgrid" style="grid-template-columns:1fr"><label>ชื่อผู้ใช้งาน *<input name="name" required maxlength="80"></label><label>อีเมล *<input name="email" type="email" required></label><label>เบอร์โทรศัพท์<input name="phone" type="tel" maxlength="20"></label><label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *<input name="password" type="password" minlength="6" required></label><label>ยืนยันรหัสผ่าน *<input name="password2" type="password" minlength="6" required></label><button class="btn primary block">สมัครสมาชิก</button></form>
+ <form data-form="register" class="fgrid" style="grid-template-columns:1fr"><label>ชื่อผู้ใช้งาน *<input name="name" required maxlength="80"></label><label>อีเมล *<input name="email" type="email" required></label><label>เบอร์โทรศัพท์<input name="phone" type="tel" maxlength="20"></label><label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *<input name="password" type="password" minlength="6" required></label><label>ยืนยันรหัสผ่าน *<input name="password2" type="password" minlength="6" required></label><div class="cf-ts"></div><button class="btn primary block">สมัครสมาชิก</button></form>
  <p style="text-align:center">มีบัญชีอยู่แล้ว? <a href="#/login" style="color:var(--primary)">เข้าสู่ระบบ</a></p></div></section>`}
 function txTable(list){if(!list.length)return empty('ยังไม่มีรายการ');
  return `<div class="tw"><table><thead><tr><th>วันที่</th><th>ประเภท</th><th>อ้างอิง</th><th class="num">จำนวนเงิน</th><th class="num">คงเหลือ</th></tr></thead><tbody>${list.map(t=>`<tr><td>${fdate(t.createdAt)}</td><td>${badge(TXT[t.type]||t.type,t.type==='purchase'?'warn':'ok')}</td><td>${esc(t.ref)}<br><small class="muted">${esc(t.note)}</small></td><td class="num ${t.amount>=0?'pos':'neg'}">${t.amount>=0?'+':''}${money(t.amount)}</td><td class="num">${money(t.balanceAfter)}</td></tr>`).join('')}</tbody></table></div>`}
@@ -1230,7 +1259,7 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  if(r[0]==='admin'){if(!me||!isAdmin()){if(me){toast('หลังบ้านสำหรับเจ้าของร้านและผู้ช่วยแอดมินเท่านั้นนะคะ','err')}nav(me?'':'login');return}
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
- document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;
+ document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;tsMount();
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000);
  if(!maintRan&&isOwner()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
 window.addEventListener('hashchange',()=>{ui.hist=10;ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
@@ -1567,6 +1596,7 @@ const forms={
 };
 const ADMIN_FORMS=new Set(['notiMsgs','account','screen','tpl','shortcut','stockAdd','stockEdit','product','category','banner','member','special','bank','api','ext','staff','contact']);const OWNER_FORMS=new Set(['staff']);
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const h=forms[f.dataset.form];if(!h)return;
+ if((f.dataset.form==='login'||f.dataset.form==='register')&&!await tsGate(f))return;
  if(ADMIN_FORMS.has(f.dataset.form)){const gm=!isAdmin()?'ส่วนนี้ยังเข้าไม่ได้นะคะ':(OWNER_FORMS.has(f.dataset.form)&&!isOwner())?'เฉพาะเจ้าของร้านเท่านั้นนะคะ':(!isOwner()&&!canEdit(curSec()))?'คุณไม่มีสิทธิ์แก้ไขในเมนูนี้':'';if(gm)return toast(gm,'err')}
  try{await h(f)}catch(err){console.error(err);toast('ขออภัยนะคะ มีบางอย่างผิดพลาด: '+(err.message||err),'err')}});
 
@@ -1693,7 +1723,8 @@ let ltQ=0;new MutationObserver(()=>{if(ltQ)return;ltQ=requestAnimationFrame(()=>
 
 /* ---------- Init ---------- */
 db=load();if(purged){try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}}
-render();
+try{applyTheme(db.settings);const sn=document.getElementById('splashName');if(sn&&db.settings&&db.settings.storeName)sn.textContent=db.settings.storeName}catch(e){}
+splashT=setTimeout(hideSplash,8000);
 sb.boot();
 document.addEventListener('visibilitychange',async()=>{if(document.hidden)return;if(sb.loaded!==true){if(sb.loaded===false&&!sb.booting)sb.boot();return}if(sb.pushing||sb.dirty||sb.t&&sb.ok===null)return;try{const row=await sb.pull();if(row&&row.updated_at&&row.updated_at!==sb.ver&&row.data&&row.data.v===1&&!$('#modalRoot').innerHTML.trim()){db=migrate(row.data);sb.ver=row.updated_at;try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}render()}}catch(e){}});
 </script>
