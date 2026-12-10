@@ -485,7 +485,14 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #splash .sp{width:34px;height:34px;border-radius:50%;border:3px solid color-mix(in srgb,var(--primary,#f5a) 25%,transparent);border-top-color:var(--primary,#f5a);animation:spn .8s linear infinite}
 #splash b{font-size:1.05rem;color:var(--text,#222)}
 @keyframes spn{to{transform:rotate(360deg)}}
-.cf-ts{min-height:65px;width:100%;margin:2px 0}.cf-ts iframe{max-width:100%}
+.cf-ts{min-height:0;width:100%;margin:2px 0}.cf-w iframe{max-width:100%}
+.cf-box{display:flex;align-items:center;gap:12px;padding:14px 16px;border:2px solid #9aa0ae;border-radius:16px;background:#e3e4e6;color:var(--text);cursor:default;user-select:none}
+.cf-box .cf-t{flex:1;font-size:1.02rem}.cf-box .cf-lg{color:#8a8fa0;font-size:.85rem;white-space:nowrap}
+.cf-ic{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;line-height:1}
+.cf-box[data-s=load] .cf-ic{border:3px solid #c3c7d2;border-top-color:#6b7280;animation:spn .8s linear infinite}
+.cf-box[data-s=ok] .cf-ic{background:#1f4d2e}.cf-box[data-s=ok] .cf-ic::before{content:'✓'}
+.cf-box[data-s=err]{cursor:pointer;border-color:#6b7280}.cf-box[data-s=err] .cf-ic{background:#6b7280}.cf-box[data-s=err] .cf-ic::before{content:'!'}
+.cf-w:empty{display:none}.cf-w{margin-top:8px}
 </style>
 </head>
 <body>
@@ -646,15 +653,19 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
 /* หน้าโหลดตอนเปิดเว็บ: รอข้อมูลจริงจาก Supabase ก่อนค่อยแสดงหน้าร้าน ไม่โชว์หน้าเก่า/หน้าว่างแล้วเด้งเปลี่ยน */
 let splashT=null;
 let tsState='idle';
+function tsSet(el,st){const b=el.querySelector('.cf-box');if(!b)return;b.dataset.s=st;b.querySelector('.cf-t').textContent=st==='ok'?'ตรวจสอบแล้ว':st==='err'?'ตรวจสอบไม่สำเร็จ แตะเพื่อลองใหม่':'กำลังตรวจสอบ...'}
 function tsMount(){const els=[...document.querySelectorAll('.cf-ts:not([data-m])')];if(!els.length)return;
  if(!TS_SITEKEY)return;
- if(window.turnstile){els.forEach(el=>{el.dataset.m='1';try{el._wid=window.turnstile.render(el,{sitekey:TS_SITEKEY,language:'th',theme:'light',size:'flexible',appearance:'always',callback:t=>{el.dataset.tok=t},'expired-callback':()=>{el.dataset.tok=''},'error-callback':()=>{el.dataset.tok='';tsState='error'}})}catch(e){tsState='error'}});return}
- if(tsState==='idle'){tsState='loading';const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>{tsState='ready';tsMount()};sc.onerror=()=>{tsState='error'};document.head.appendChild(sc)}}
+ const build=el=>{el.dataset.m='1';el.innerHTML='<div class="cf-box" data-s="load"><span class="cf-ic"></span><b class="cf-t">กำลังตรวจสอบ...</b><span class="cf-lg">☁️ Cloudflare</span></div><div class="cf-w"></div>';
+  el.querySelector('.cf-box').onclick=()=>{if(el.querySelector('.cf-box').dataset.s==='err'){tsSet(el,'load');try{window.turnstile.reset(el._wid)}catch(e){}}}};
+ if(window.turnstile){els.forEach(el=>{build(el);try{el._wid=window.turnstile.render(el.querySelector('.cf-w'),{sitekey:TS_SITEKEY,language:'th',theme:'light',size:'flexible',appearance:'interaction-only',callback:t=>{el.dataset.tok=t;tsSet(el,'ok')},'expired-callback':()=>{el.dataset.tok='';tsSet(el,'load')},'error-callback':()=>{el.dataset.tok='';tsState='error';tsSet(el,'err')}})}catch(e){tsState='error';tsSet(el,'err')}});return}
+ els.forEach(build);
+ if(tsState==='idle'){tsState='loading';const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;sc.onload=()=>{tsState='ready';document.querySelectorAll('.cf-ts[data-m]:not([data-w])').forEach(e=>{e.removeAttribute('data-m')});tsMount()};sc.onerror=()=>{tsState='error';document.querySelectorAll('.cf-ts').forEach(e=>tsSet(e,'err'))};document.head.appendChild(sc)}}
 async function tsGate(f){
  const el=f.querySelector('.cf-ts');if(!el||!TS_SITEKEY)return true;
  if(tsState==='error'&&!TS_SERVER)return true;/* โหลด Cloudflare ไม่ได้ (เช่น AdBlock) ไม่ล็อกผู้ใช้ออก ถ้ายังไม่เปิดตรวจฝั่งเซิร์ฟเวอร์ */
  const tok=el.dataset.tok;if(!tok){toast('กรุณารอให้ระบบตรวจสอบเสร็จก่อนนะคะ (Cloudflare)','err');return false}
- const reset=()=>{el.dataset.tok='';try{window.turnstile.reset(el._wid)}catch(e){}};
+ const reset=()=>{el.dataset.tok='';tsSet(el,'load');try{window.turnstile.reset(el._wid)}catch(e){}};
  if(TS_SERVER&&TS_FN){try{const r=await fetch(TS_FN,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:tok})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success){reset();toast('ตรวจสอบ Cloudflare ไม่ผ่าน กรุณาลองใหม่นะคะ','err');return false}}catch(e){reset();toast('ตรวจสอบ Cloudflare ไม่สำเร็จ กรุณาลองใหม่นะคะ','err');return false}}
  setTimeout(reset,0);return true}
 function hideSplash(){const el=document.getElementById('splash');if(!el)return;clearTimeout(splashT);if(sb.loaded!==true){try{render()}catch(e){console.error(e)}}el.classList.add('out');setTimeout(()=>el.remove(),300)}
