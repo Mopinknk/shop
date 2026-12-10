@@ -167,12 +167,12 @@ td.num,th.num{text-align:right}
 .price b{color:var(--text);font-size:1.45em;font-weight:800}
 .price s{color:var(--muted);font-size:.9em}
 .pact{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;padding-top:6px}
-.pbtn{display:flex;align-items:center;justify-content:center;padding:.75em .4em;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);font-weight:800;font-size:1rem;text-align:center}
+.pbtn{display:flex;align-items:center;justify-content:center;padding:.75em .4em;border-radius:16px;border:1.5px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:800;font-size:1rem;text-align:center}
 .pbtn.main{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.pbtn.dis{background:var(--soft);border-color:var(--line);color:var(--muted);pointer-events:none}
 .pbtn:hover{filter:brightness(.96)}
 /* หิมะละลายบนปุ่มการ์ดสินค้า (แสดงเมื่อเปิดเอฟเฟกต์หิมะ) */
 .snowon .pbtn{position:relative;overflow:visible;padding-top:1.15em}
-.snowon .pbtn::before{content:'';position:absolute;left:-1px;right:-1px;top:-7px;height:20px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><path d='M0 4Q0 0 4 0H96Q100 0 100 4V9C98 9 97 11 97 14C97 18 92 18 92 14C92 11 90 9 87 9C83 9 82 12 82 15C82 20 75 20 75 15C75 11 72 9 69 9C65 9 63 11 63 13C63 16 57 16 57 13C57 10 54 9 51 9C47 9 45 11 45 14C45 18 39 18 39 14C39 10 36 9 33 9C29 9 27 11 27 13C27 16 21 16 21 13C21 10 19 9 16 9C12 9 11 12 11 15C11 19 5 19 5 15C5 11 3 9 0 9Z' fill='white'/></svg>") center top/100% 100% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+.snowon .pbtn::before{content:'';position:absolute;left:-2px;right:-2px;top:-8px;height:21px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbfdff'/><stop offset='1' stop-color='%23e6eefb'/></linearGradient></defs><path d='M0 7Q0 0 7 0H93Q100 0 100 7V8C100 17.5 88 17.5 88 8C88 21.5 74 21.5 74 8C74 16.1 62 16.1 62 8C62 22.9 47 22.9 47 8C47 17.5 35 17.5 35 8C35 21.5 21 21.5 21 8C21 16.1 10 16.1 10 8C10 18.8 0 18.8 0 8Z' fill='url(%23g)'/></svg>") center top/100% 100% no-repeat;filter:drop-shadow(0 2px 2.5px rgba(110,130,175,.28))}
 .snowon .pbtn.dis::before{display:none}
 
 @media(max-width:600px){.pbody{padding:10px}.pbody h4{font-size:1rem}.pbtn{font-size:.85rem;border-radius:14px;white-space:nowrap;padding-left:.2em;padding-right:.2em}.price b{font-size:1.25em}.pact{gap:6px}}
