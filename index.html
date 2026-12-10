@@ -171,9 +171,10 @@ td.num,th.num{text-align:right}
 .pbtn.main{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.pbtn.dis{background:var(--soft);border-color:var(--line);color:var(--muted);pointer-events:none}
 .pbtn:hover{filter:brightness(.96)}
 /* หิมะละลายบนปุ่มการ์ดสินค้า (แสดงเมื่อเปิดเอฟเฟกต์หิมะ) */
-.snowon .pbtn{position:relative;overflow:visible;padding-top:1.15em}
-.snowon .pbtn::before{content:'';position:absolute;left:-2px;right:-2px;top:-8px;height:21px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbfdff'/><stop offset='1' stop-color='%23e6eefb'/></linearGradient></defs><path d='M0 7Q0 0 7 0H93Q100 0 100 7V8C100 17.5 88 17.5 88 8C88 21.5 74 21.5 74 8C74 16.1 62 16.1 62 8C62 22.9 47 22.9 47 8C47 17.5 35 17.5 35 8C35 21.5 21 21.5 21 8C21 16.1 10 16.1 10 8C10 18.8 0 18.8 0 8Z' fill='url(%23g)'/></svg>") center top/100% 100% no-repeat;filter:drop-shadow(0 2px 2.5px rgba(110,130,175,.28))}
+.snowon .pbtn{position:relative;overflow:hidden;border:2.5px solid #fff;padding-top:1.45em;box-shadow:0 3px 8px color-mix(in srgb,var(--primary) 22%,transparent)}
+.snowon .pbtn::before{content:'';position:absolute;left:0;right:0;top:0;height:22px;pointer-events:none;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.65' stop-color='%23ffffff'/><stop offset='1' stop-color='%23eef3fc'/></linearGradient></defs><path d='M0 0H100V9C100 14.4 86 14.4 86 9C86 17.1 71 17.1 71 9C71 13.7 58 13.7 58 9C58 17.8 42 17.8 42 9C42 14.4 29 14.4 29 9C29 17.1 14 17.1 14 9C14 14.4 0 14.4 0 9Z' fill='url(%23g)'/></svg>") center top/100% 100% no-repeat;filter:drop-shadow(0 1.5px 1.5px rgba(90,110,160,.22))}
 .snowon .pbtn.dis::before{display:none}
+.snowon .pbtn.dis{border-color:var(--line);box-shadow:none;padding-top:.75em}
 
 @media(max-width:600px){.pbody{padding:10px}.pbody h4{font-size:1rem}.pbtn{font-size:.85rem;border-radius:14px;white-space:nowrap;padding-left:.2em;padding-right:.2em}.price b{font-size:1.25em}.pact{gap:6px}}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
