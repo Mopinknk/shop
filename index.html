@@ -493,6 +493,26 @@ body:not(.isadm) .fxbtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .cf-box[data-s=ok] .cf-ic{background:#1f4d2e}.cf-box[data-s=ok] .cf-ic::before{content:'✓'}
 .cf-box[data-s=err]{cursor:pointer;border-color:#6b7280}.cf-box[data-s=err] .cf-ic{background:#6b7280}.cf-box[data-s=err] .cf-ic::before{content:'!'}
 .cf-w:empty{display:none}.cf-w{margin-top:8px}
+
+/* ประวัติคำสั่งซื้อ (การ์ด) */
+.oeyebrow{color:var(--primary);font-weight:700;letter-spacing:.02em;font-size:.95rem;filter:brightness(.6)}
+.otitle{margin:2px 0 14px;font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15}
+.otabs button{border-width:1.5px;border-color:var(--text);background:transparent;font-weight:600}.otabs button.on{background:var(--text);border-color:var(--text);color:var(--surface)}
+.olabel{display:block;font-weight:700;margin:6px 0 8px}.osearch{width:100%;margin-top:8px;border-radius:16px;padding:.85em 1em;font-weight:400}
+.olist{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.ocard{border:1.5px solid var(--line);border-radius:22px;background:var(--surface);padding:14px 14px}
+.orow{display:grid;grid-template-columns:auto 58px minmax(0,1fr) auto auto;gap:12px;align-items:center}
+.ochk{width:22px;height:22px;accent-color:var(--primary);cursor:pointer}
+.oimg{width:58px;height:58px;border-radius:14px;object-fit:cover;background:var(--soft)}
+.ometa{display:flex;flex-direction:column;gap:2px;min-width:0}.ometa b{font-size:1.12rem;line-height:1.25;overflow-wrap:anywhere}
+.orow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.obtn{width:46px;height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);display:grid;place-items:center;cursor:pointer;padding:0}
+.obtn:hover{border-color:var(--primary);color:var(--primary)}
+.ochev{border:0;background:transparent;width:36px}.ocard.open .ochev svg{transform:rotate(180deg)}.ochev svg{transition:transform .2s}
+.odet{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:8px}
+.odet pre{margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;line-height:1.5;white-space:pre-wrap;word-break:break-word;user-select:all}
+.obar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:16px;background:var(--soft)}
+@media(max-width:420px){.orow{grid-template-columns:auto 50px minmax(0,1fr) auto auto;gap:8px}.oimg{width:50px;height:50px}.obtn{width:42px;height:42px}}
 </style>
 </head>
 <body>
@@ -1009,7 +1029,7 @@ function vAccount(tab){const u=me;tab=tab||'profile';
   body=`<div class="card" style="max-width:520px"><h3>เปลี่ยนรหัสผ่าน</h3><form data-form="password" class="fgrid" style="grid-template-columns:1fr"><label>รหัสผ่านปัจจุบัน<input type="password" name="cur" required autocomplete="current-password"></label><label>รหัสผ่านใหม่ (6 ตัวอักษรขึ้นไป)<input type="password" name="pw" minlength="6" required autocomplete="new-password"></label><label>ยืนยันรหัสผ่านใหม่<input type="password" name="pw2" minlength="6" required autocomplete="new-password"></label><button class="btn primary">เปลี่ยนรหัสผ่าน</button></form></div>
   <div class="card" style="max-width:520px;margin-top:16px"><h3>ข้อมูลบัญชี</h3><p class="muted" style="margin:0">อีเมลเข้าสู่ระบบ: <b style="color:var(--text)">${esc(u.email)}</b><br>หากต้องการเปลี่ยนชื่อหรือเบอร์โทร ไปที่แท็บ "โปรไฟล์ของฉัน"</p></div>${pushCard(u.id)}`}
  else if(tab==='orders'){
-  body=`<div class="card"><h3>ประวัติการสั่งซื้อ</h3><div class="tabs">${[['','ทั้งหมด'],['stock','สินค้าพร้อมส่ง'],['preorder','สินค้าพรีออเดอร์']].map(t=>`<button class="${ui.ordTab===t[0]?'on':''}" data-act="ordTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${memberOrdersHtml()}</div>`}
+  body=`<div class="card">${memberOrdersPage()}</div>`}
  else if(tab==='items'){
   const l=orders.filter(o=>o.status!=='cancelled').sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   body=`<div class="card"><h3>สินค้าที่ซื้อแล้ว</h3>${l.length?l.map(o=>{const has=o.type==='stock'&&o.items&&o.items.length;return `<div class="icard"><div><b>${esc(o.name)}</b> <span class="muted">× ${o.qty}</span><br><small class="muted">${esc(o.no)} • ${fdate(o.createdAt)}</small><br>${typeBadge(o.type)} ${stBadge(o.status)}</div><div class="row">${has?`<button class="btn sm primary" data-act="orderView" data-id="${o.id}">ดูข้อมูลสินค้า</button><button class="btn sm" data-act="copyReceipt" data-id="${o.id}">คัดลอกข้อมูล</button>`:`<button class="btn sm" data-act="orderView" data-id="${o.id}">รายละเอียด</button>`}</div></div>`}).join(''):empty('ยังไม่มีสินค้าที่ซื้อ ไปเดินดูร้านกันนะคะ')}</div>`}
@@ -1030,9 +1050,22 @@ function vTopup(){const u=me,banks=db.banks.filter(b=>b.active&&b.showOnStore).s
  <div class="slipnote"><p class="sn-time"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>ต้องอัปโหลดสลิปภายใน 30 นาทีหลังโอน</b></p><p class="sn-bbl">กรณีโอนเงินจากธนาคารกรุงเทพ (BBL)<br>กรุณารอ 5-10 นาทีหลังการโอนก่อนแนบสลิป</p><p class="sn-warn">จำเป็นต้องทำการโอนเงินผ่านแอพพลิเคชั่น Mobile Banking ของธนาคาร <b>ที่มี QR Code ในสลิปโอนเงิน</b> มิเช่นนั้นระบบจะไม่สามารถตรวจสอบการโอนเงินของท่านได้ (ไม่รองรับสลิปธนาคารที่ไม่มี QR Code หรือการโอนจาก E-Wallet)</p><p class="sn-fee">ไม่มีค่าธรรมเนียม</p></div>
  <button class="btn primary block" ${banks.length?'':'disabled'}>ส่งสลิปเพื่อเติมเงิน</button></form></div>
  <div class="card"><h3>ประวัติการเติมเงิน</h3>${mine.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th class="num">จำนวน</th><th>สถานะ</th></tr></thead><tbody>${mine.map(t=>`<tr><td>${esc(t.no)}</td><td>${fdate(t.createdAt)}</td><td class="num">${amtTxt(t)}</td><td>${badge(TOPST[t.status][0],TOPST[t.status][1])}${t.note?`<br><small class="muted">${esc(t.note)}</small>`:''}${t.status==='pending'&&t.apiMsg?`<br><small class="muted">${esc(t.apiMsg)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีประวัติการเติมเงิน')}${moreBtn(mineAll.length)}</div></div></section>`}
-function memberOrdersHtml(){const l=db.orders.filter(o=>o.userId===me.id&&(!ui.ordTab||o.type===ui.ordTab)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
- return l.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>วันที่</th><th>สินค้า</th><th class="num">จำนวน</th><th class="num">รวม</th><th>ประเภท</th><th>สถานะ</th><th></th></tr></thead><tbody>${l.map(o=>`<tr><td>${esc(o.no)}</td><td>${fdate(o.createdAt)}</td><td>${esc(o.name)}</td><td class="num">${o.qty}</td><td class="num">${money(o.total)}</td><td>${typeBadge(o.type)}</td><td>${stBadge(o.status)}</td><td><button class="btn sm" data-act="orderView" data-id="${o.id}">รายละเอียด</button></td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีคำสั่งซื้อ')}
-function vOrders(){return `<section class="container page"><h1>ประวัติการสั่งซื้อ</h1><div class="card"><div class="tabs">${[['','ทั้งหมด'],['stock','สินค้าพร้อมส่ง'],['preorder','สินค้าพรีออเดอร์']].map(t=>`<button class="${ui.ordTab===t[0]?'on':''}" data-act="ordTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>${memberOrdersHtml()}</div></section>`}
+const SVG_COPY='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="9" height="4" rx="1.5"/><path d="M8 5H6.5A2.5 2.5 0 0 0 4 7.5v11A2.5 2.5 0 0 0 6.5 21h8a2.5 2.5 0 0 0 2.5-2.5V18"/><rect x="9" y="9" width="11" height="9" rx="2" /></svg>',SVG_CHEV='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const canCopyOrd=o=>o.type==='stock'&&o.items&&o.items.length&&o.status!=='cancelled';
+function ordMy(){const q=(ui.ordQ||'').trim().toLowerCase();
+ return db.orders.filter(o=>o.userId===me.id&&(!ui.ordTab||o.type===ui.ordTab)&&(!q||[o.no,o.name,(ST[o.status]||[''])[0],o.type==='preorder'?'พรีออเดอร์':'พร้อมส่ง',(o.items||[]).join(' ')].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}
+function ordCards(){const l=ordMy(),sel=ui.ordSel||[],op=ui.ordOpen||[],ids=l.map(o=>o.id),ns=sel.filter(x=>ids.includes(x)).length;
+ const bar=ns?`<div class="obar"><span><b>เลือกแล้ว ${ns} คำสั่งซื้อ</b></span><span class="row"><button class="btn sm primary" data-act="ordCopySel">คัดลอกที่เลือก</button><button class="btn sm" data-act="ordSelClear">ล้างที่เลือก</button></span></div>`:'';
+ if(!l.length)return empty(ui.ordQ?'ไม่พบคำสั่งซื้อที่ค้นหา':'ยังไม่มีคำสั่งซื้อ');
+ return bar+l.map(o=>{const p=prodOf(o.productId),n=(o.items&&o.items.length)||o.qty||1,isO=op.includes(o.id),cc=canCopyOrd(o);
+  return `<div class="ocard ${isO?'open':''}"><div class="orow"><input type="checkbox" class="ochk" data-act="ordSel" data-id="${o.id}" aria-label="เลือกคำสั่งซื้อ" ${sel.includes(o.id)?'checked':''}><img class="oimg" src="${imgOf(p||{name:o.name})}" alt=""><div class="ometa"><b>${esc(o.name)}</b><small class="muted">สั่งซื้อเมื่อ ${fdate(o.createdAt)}</small><span class="orow2"><span class="chip">${n} รายการ</span>${o.type==='preorder'?typeBadge(o.type):''}${o.status!=='done'?stBadge(o.status):''}</span></div><button class="obtn ochev" data-act="ordOpen" data-id="${o.id}" aria-label="ดูรายละเอียด">${SVG_CHEV}</button><button class="obtn" data-act="${cc?'ordCopy':'orderView'}" data-id="${o.id}" aria-label="${cc?'คัดลอกข้อมูล':'รายละเอียด'}">${SVG_COPY}</button></div>
+  ${isO?`<div class="odet"><small class="muted">เลขที่ ${esc(o.no)} • จำนวน ${o.qty} • รวม ${money(o.total)}</small>${cc?o.items.map((t,k)=>`${o.items.length>1?`<small class="muted">ชิ้นที่ ${k+1}</small>`:''}<pre>${esc(t)}</pre>`).join(''):`<div><button class="btn sm" data-act="orderView" data-id="${o.id}">รายละเอียด</button></div>`}</div>`:''}</div>`}).join('')}
+function memberOrdersPage(){return `<div class="oeyebrow">ORDER HISTORY</div><h2 class="otitle">ประวัติคำสั่งซื้อ</h2>
+ <div class="tabs otabs">${[['','ทั้งหมด'],['stock','สินค้าพร้อมส่ง'],['preorder','สินค้าพรีออเดอร์']].map(t=>`<button class="${(ui.ordTab||'')===t[0]?'on':''}" data-act="ordTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+ <label class="olabel">ค้นหาประวัติคำสั่งซื้อ<input class="osearch" data-bind="ordQ" data-list="myOrdList" placeholder="เลขคำสั่งซื้อ, สินค้า หรือสถานะ" value="${esc(ui.ordQ||'')}"></label>
+ <div id="myOrdList" class="olist">${ordCards()}</div>`}
+const ordRefresh=()=>{const t=$('#myOrdList');if(t)t.innerHTML=ordCards()};
+function vOrders(){return `<section class="container page"><div class="card">${memberOrdersPage()}</div></section>`}
 function orderDetailHtml(o,admin){const u=userOf(o.userId),p=prodOf(o.productId);
  return `<h3>คำสั่งซื้อ ${esc(o.no)}</h3><div class="row" style="margin-bottom:8px">${typeBadge(o.type)}${stBadge(o.status)}</div>
  <table><tbody><tr><th>สินค้า</th><td>${esc(o.name)}</td></tr>${admin?`<tr><th>สมาชิก</th><td>${esc(u?u.name:'-')} (${esc(u?(u.email||u.phone||'-'):'-')})</td></tr>`:''}<tr><th>จำนวน</th><td>${o.qty}</td></tr><tr><th>ราคาต่อหน่วย</th><td>${money(o.unitPrice)}</td></tr><tr><th>ยอดรวม</th><td><b>${money(o.total)}</b></td></tr>${o.items&&o.items.length?`<tr><th>ข้อมูลสินค้าที่ได้รับ</th><td>${o.items.map(t=>`<div style="white-space:pre-wrap;word-break:break-word;padding:4px 0;border-bottom:1px dashed var(--line)">${esc(t)}</div>`).join('')}</td></tr>`:''}<tr><th>วันที่สั่งซื้อ</th><td>${fdate(o.createdAt)}</td></tr>
@@ -1273,12 +1306,12 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;tsMount();
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000);
  if(!maintRan&&isOwner()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
-window.addEventListener('hashchange',()=>{ui.hist=10;ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
+window.addEventListener('hashchange',()=>{ui.hist=10;ui.ordSel=[];ui.ordOpen=[];ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.closest&&e.target.closest('.optrow')){e.preventDefault();const box=e.target.closest('.optbox'),rows=box.querySelectorAll('.optrow'),last=rows[rows.length-1];if(e.target.classList.contains('oname')){e.target.closest('.optrow').querySelector('.oprice').focus()}else if(e.target.closest('.optrow')===last){if(last.querySelector('.oname').value.trim()){const b=box.querySelector('[data-act=optAdd]');b.click()}}else{e.target.closest('.optrow').nextElementSibling.querySelector('.oname').focus()}}});
 
 /* ---------- list refresh + bindings ---------- */
-const LISTS={accList:accRows,shopList:shopListHtml,prodList:prodRows,ordList:ordRows,memList:memRows,topList:()=>topRows(true),topListAll:()=>topRows(false),txList:txRows};
+const LISTS={myOrdList:ordCards,accList:accRows,shopList:shopListHtml,prodList:prodRows,ordList:ordRows,memList:memRows,topList:()=>topRows(true),topListAll:()=>topRows(false),txList:txRows};
 function setPath(path,val){const p=path.split('.');let o=ui;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val}
 function onBind(el){if(el.dataset.bind){setPath(el.dataset.bind,el.value);const t=$('#'+el.dataset.list);if(t&&LISTS[el.dataset.list])t.innerHTML=LISTS[el.dataset.list]()}}
 function onDraft(el){if(!ui.draft)return;const k=el.dataset.draft;ui.draft[k]=el.type==='checkbox'?el.checked:(k==='fontSize'||k==='headWeight'||k==='musicVol')?+el.value:el.value;if(k==='musicVol')musicFx.setVol(+el.value);updatePreview()}
@@ -1312,7 +1345,12 @@ const acts={
  zoomImg(el){const p=prodOf(el.dataset.id);if(p)openModal(`<div class="row between" style="margin-bottom:10px"><b>${esc(p.name)}</b><button class="btn sm ghost" data-act="closeModal">✕</button></div><img src="${imgOf(p)}" alt="" style="width:100%;border-radius:12px">`,true)},
  goType(el,e){e.preventDefault();ui.shop.type=el.dataset.type;ui.shop.cat='';ui.shop.q='';ui.shopIntent=true;nav('products')},
  setAmount(el){const f=$('form[data-form=topup]');if(f)f.amount.value=el.dataset.v},
- ordTab(el){ui.ordTab=el.dataset.v;render()},
+ ordTab(el){ui.ordTab=el.dataset.v;ui.ordSel=[];render()},
+ ordSel(el){const a=ui.ordSel=ui.ordSel||[],i=a.indexOf(el.dataset.id);if(i<0)a.push(el.dataset.id);else a.splice(i,1);ordRefresh()},
+ ordSelClear(){ui.ordSel=[];ordRefresh()},
+ ordOpen(el){const a=ui.ordOpen=ui.ordOpen||[],i=a.indexOf(el.dataset.id);if(i<0)a.push(el.dataset.id);else a.splice(i,1);ordRefresh()},
+ ordCopy(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(o&&canCopyOrd(o))copyText(o.items.join('\n\n'),'คัดลอกข้อมูลแล้ว')},
+ ordCopySel(){const ids=ui.ordSel||[],l=db.orders.filter(o=>ids.includes(o.id)&&o.userId===me.id&&canCopyOrd(o));if(!l.length)return toast('คำสั่งซื้อที่เลือกไม่มีข้อมูลให้คัดลอก','err');copyText(l.map(o=>o.name+' ('+o.no+')\n'+o.items.join('\n\n')).join('\n\n--------\n\n'),'คัดลอก '+l.length+' คำสั่งซื้อแล้ว')},
  copyReceipt(el){const o=db.orders.find(x=>x.id===el.dataset.id);if(!o)return;const txt=(o.items||[]).join('\n\n');
   const done=()=>{el.textContent='✓ คัดลอกแล้ว';toast('คัดลอกให้แล้วค่ะ','ok');setTimeout(()=>{el.textContent='คัดลอกข้อมูล'},1800)};
   const fb=()=>{const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('คัดลอกให้ไม่ได้ ลองเลือกข้อความแล้วคัดลอกเองนะคะ','err')}t.remove()};
