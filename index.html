@@ -572,6 +572,24 @@ async function slipUpload(dataUrl){
   if(!r.ok)throw new Error('storage '+r.status);
   return SLIP_PUB+path}
  catch(e){console.warn('slip upload failed (เก็บเป็น base64 ชั่วคราว)',e);return dataUrl}}
+/* ---------- รูปภาพในเว็บ (สินค้า/แบนเนอร์/โลโก้ ฯลฯ) เก็บใน Supabase Storage bucket 'images' ---------- */
+const IMG_BUCKET='images',IMG_PUB=SB_URL+'/storage/v1/object/public/'+IMG_BUCKET+'/';
+async function imgUpload(src){
+ const tok=sbAuth.tok();if(!tok)return typeof src==='string'?src:'';
+ try{const blob=typeof src==='string'?await (await fetch(src)).blob():src,ext=(blob.type.split('/')[1]||'webp').replace('jpeg','jpg'),d=new Date(),path=d.getFullYear()+pad(d.getMonth()+1)+'/'+uid()+uid()+'.'+ext;
+  const r=await fetch(SB_URL+'/storage/v1/object/'+IMG_BUCKET+'/'+path,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+tok,'Content-Type':blob.type||'image/webp','Cache-Control':'max-age=31536000'},body:blob});
+  if(!r.ok)throw new Error('storage '+r.status);
+  return IMG_PUB+path}
+ catch(e){console.warn('img upload failed',e);return typeof src==='string'?src:''}}
+/* เจ้าของร้านเปิดหลังบ้าน: ย้ายรูป base64 เดิมใน db ไป Storage (ไม่ลบรูปใดๆ ลบเฉพาะสลิปเกิน 14 วัน) */
+async function imgMaint(){
+ try{const tok=sbAuth.tok();if(!tok)return;
+  const found=new Set(),RX=/^data:image\/(png|jpe?g|webp|gif)/;
+  const walk=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string'){if(k!=='slip'&&v.length>1500&&RX.test(v))found.add(v)}else walk(v)}};
+  walk(db);const map={};let n=0;
+  for(const d of found){if(n++>=60)break;const u=await imgUpload(d);if(u&&!u.startsWith('data:'))map[d]=u}
+  if(Object.keys(map).length){const rw=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string'){if(map[v])o[k]=map[v]}else rw(v)}};commit(()=>{rw(db)})}}
+ catch(e){console.warn('imgMaint',e)}}
 /* แอดมินเปิดหลังบ้าน: ย้ายสลิป base64 เก่าไป Storage + ลบสลิปที่เกิน 14 วัน (ไม่ลบรายการที่ยังรอตรวจ) */
 async function slipMaint(){
  try{const now=Date.now(),lim=SLIP_KEEP_DAYS*864e5,age=t=>now-new Date(t.createdAt).getTime(),tok=sbAuth.tok(),done={},gone=[];
@@ -904,9 +922,15 @@ async function handlePick(el){const key=el.dataset.imgpick,file=el.files&&el.fil
  if(!/^image\//.test(file.type)){toast('เลือกเป็นไฟล์รูปภาพนะคะ','err');el.value='';return}
  if(file.size>25*1024*1024){toast('ไฟล์ใหญ่ไปหน่อย (เกิน 25MB) ลองใช้ไฟล์ที่เล็กลงนะคะ','err');el.value='';return}
  if(key==='slip')slipRaw=file;const meta=$('#meta-'+key);if(meta)meta.textContent='กำลังบีบอัดรูป...';
- try{const r=await compressImage(file,+el.dataset.max,+el.dataset.q,+el.dataset.bytes,el.dataset.alpha==='1');
+ try{const alpha=el.dataset.alpha==='1';let r=null,stored=false;
+  if(key!=='slip'&&sbAuth.tok()){/* คุณภาพสูง แล้วอัปโหลดขึ้น Storage เก็บแต่ลิงก์ใน db */
+   const hi=await compressImage(file,Math.min(2000,Math.max(+el.dataset.max*2,1200)),0.9,900000,alpha);
+   if(meta)meta.textContent='กำลังอัปโหลดรูปขึ้น Storage...';
+   const u=await imgUpload(hi.dataUrl);
+   if(u&&!u.startsWith('data:')){r={...hi,dataUrl:u};stored=true}}
+  if(!r)r=await compressImage(file,+el.dataset.max,+el.dataset.q,+el.dataset.bytes,alpha);
   imgState[key]=r.dataUrl;const pv=$('#prev-'+key);if(pv)pv.innerHTML=`<img src="${r.dataUrl}" alt="">`;
-  if(meta)meta.textContent=`ต้นฉบับ ${kb(file.size)} → บีบอัดแล้ว ${kb(r.bytes)} (${r.w}×${r.h}px) • ยังไม่ได้บันทึก กดปุ่มบันทึกเพื่อยืนยัน`;
+  if(meta)meta.textContent=`ต้นฉบับ ${kb(file.size)} → ${stored?'อัปโหลดขึ้น Storage แล้ว':'บีบอัดแล้ว'} ${kb(r.bytes)} (${r.w}×${r.h}px) • ยังไม่ได้บันทึก กดปุ่มบันทึกเพื่อยืนยัน`;
   if(imgHooks[key])imgHooks[key](r.dataUrl)}
  catch(e){if(meta)meta.textContent='';toast('อ่านรูปนี้ไม่ได้ ไฟล์อาจเสียหรือเบราว์เซอร์ไม่รองรับ ลองรูปอื่นนะคะ','err')}
  el.value=''}
@@ -1303,9 +1327,9 @@ function render(){clearInterval(sliderT);me=curUser();applyTheme(db.settings);ap
  if(r[0]==='admin'){if(!me||!isAdmin()){if(me){toast('หลังบ้านสำหรับเจ้าของร้านและผู้ช่วยแอดมินเท่านั้นนะคะ','err')}nav(me?'':'login');return}
   if(r[1]!=='appearance')ui.draft=null;html=adminLayout(r[1]||'dashboard')}
  else{ui.draft=null;html=storeLayout(r)}
- document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;tsMount();
+ document.body.classList.toggle('isadm',r[0]==='admin');$('#app').className=r[0]==='admin'?'':'st';$('#app').innerHTML=html;tsMount();document.querySelectorAll('#app img:not([loading])').forEach(i=>{if(!i.closest('#hero'))i.loading='lazy';i.decoding='async'});
  const h=$('#hero');if(h&&+h.dataset.n>1)sliderT=setInterval(()=>slideTo((+h.dataset.i||0)+1),5000);
- if(!maintRan&&isOwner()&&sb.loaded===true){maintRan=true;setTimeout(slipMaint,2000)}}
+ if(!maintRan&&isOwner()&&sb.loaded===true){maintRan=true;setTimeout(async()=>{await slipMaint();await imgMaint()},2000)}}
 window.addEventListener('hashchange',()=>{ui.hist=10;ui.ordSel=[];ui.ordOpen=[];ui.nav=false;ui.side=false;ui.search=false;if(!ui.shopIntent)ui.shop={q:'',cat:'',type:'',sort:'rec'};ui.shopIntent=false;closeModal();render()});
 window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{db=JSON.parse(e.newValue)}catch(x){return}if(!$('#modalRoot').innerHTML.trim())render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&e.target.closest&&e.target.closest('.optrow')){e.preventDefault();const box=e.target.closest('.optbox'),rows=box.querySelectorAll('.optrow'),last=rows[rows.length-1];if(e.target.classList.contains('oname')){e.target.closest('.optrow').querySelector('.oprice').focus()}else if(e.target.closest('.optrow')===last){if(last.querySelector('.oname').value.trim()){const b=box.querySelector('[data-act=optAdd]');b.click()}}else{e.target.closest('.optrow').nextElementSibling.querySelector('.oname').focus()}}});
