@@ -191,14 +191,12 @@ td.num,th.num{text-align:right}
 .klabel{color:var(--primary);font-weight:600;font-size:.95em;margin:0}
 .cgrid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:12px}
 .cat2{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 10px 14px;transition:.15s}.cat2:hover{box-shadow:0 8px 22px rgba(0,0,0,.09)}
-.cat2 img,.cbanner img{width:100%;border-radius:calc(var(--radius) - 4px);display:block;background:var(--soft);object-fit:contain}
-.cat2 img{aspect-ratio:4/3;max-height:300px}
-.cbanner img{height:auto;max-height:280px}
+.cat2 img,.cbanner img{width:100%;aspect-ratio:16/5;object-fit:cover;border-radius:calc(var(--radius) - 4px);display:block;background:var(--soft)}
 .cat2 .row{margin-top:12px;padding:0 4px;flex-wrap:nowrap;justify-content:space-between;align-items:center}
 .cbanner img{aspect-ratio:4/1;border-radius:var(--radius)}
 .pgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:12px}
 .pc2{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px 8px 12px;display:flex;flex-direction:column;gap:6px}
-.pc2 img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:calc(var(--radius) - 4px);background:var(--soft)}
+.pc2 img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:calc(var(--radius) - 4px);background:var(--soft)}
 .pc2 h4{margin:4px 2px 0;font-size:.95em;font-weight:500}.pc2 .pp{margin:0 2px;color:var(--primary);font-weight:600;font-size:.88em}.pc2 .stk2{text-align:center;font-size:.8em;color:var(--muted)}
 .zoom{position:absolute;right:10px;bottom:10px;border:0;border-radius:8px;padding:6px 10px;background:rgba(0,0,0,.55);color:#fff;font-size:.82em;cursor:pointer}
 .badge.warn{background:#fff1cf;color:#9a6200}
@@ -1223,7 +1221,7 @@ function openStock(id,editId,optId){const p=prodOf(id);if(!p)return;const hasO=p
 function aCategories(){const l=[...db.categories].sort(byOrder);
  return `<div class="card"><div class="row between" style="margin-bottom:12px"><span class="muted">ปิดการแสดงผลหมวดหมู่ = ซ่อนหมวดหมู่และสินค้าในหมวดนั้นบนหน้าร้าน</span><button class="btn primary" data-act="catNew">เพิ่มหมวดหมู่</button></div>${l.length?`<div class="tw"><table><thead><tr><th>ลำดับ</th><th></th><th>ชื่อหมวดหมู่</th><th class="num">จำนวนสินค้า</th><th>แสดงผล</th><th></th></tr></thead><tbody>${l.map(c=>`<tr><td><div class="row" style="gap:2px;flex-wrap:nowrap"><button class="btn sm ghost" data-act="catMove" data-id="${c.id}" data-d="-1">▲</button><button class="btn sm ghost" data-act="catMove" data-id="${c.id}" data-d="1">▼</button></div></td><td><img class="thumb" src="${imgOf(c)}" alt=""></td><td><b>${esc(c.name)}</b></td><td class="num">${db.products.filter(p=>p.categoryId===c.id).length}</td><td>${sw('catToggle',c.id,c.active)}</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="catEdit" data-id="${c.id}">แก้ไข</button><button class="btn sm danger" data-act="catDelete" data-id="${c.id}">ลบ</button></div></td></tr>`).join('')}</tbody></table></div>`:empty('ยังไม่มีหมวดหมู่')}</div>`}
 function openCategoryForm(id){const c=id?catOf(id):null;const d=c||{name:'',image:'',active:true};
- openModal(`<h3>${c?'แก้ไขหมวดหมู่':'เพิ่มหมวดหมู่'}</h3><form data-form="category" data-id="${c?c.id:''}" class="fgrid" style="grid-template-columns:1fr"><label>ชื่อหมวดหมู่ *<input name="name" required maxlength="80" value="${esc(d.name)}"></label><div><b style="font-size:.9em;color:var(--muted)">รูปภาพหมวดหมู่</b>${imgField('cat',d.image,{max:500,q:0.72,bytes:70000})}</div><label class="chk"><input type="checkbox" name="active" ${d.active?'checked':''}> แสดงผลหมวดหมู่บนหน้าร้าน</label><div class="row end"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
+ openModal(`<h3>${c?'แก้ไขหมวดหมู่':'เพิ่มหมวดหมู่'}</h3><form data-form="category" data-id="${c?c.id:''}" class="fgrid" style="grid-template-columns:1fr"><label>ชื่อหมวดหมู่ *<input name="name" required maxlength="80" value="${esc(d.name)}"></label><div><b style="font-size:.9em;color:var(--muted)">รูปภาพหมวดหมู่</b>${imgField('cat',d.image,{max:1600,q:0.9,bytes:400000,hint:'แนะนำรูปกว้าง อัตราส่วนประมาณ 16:5 (เช่น 1600×500) หน้าเว็บจะแสดงเป็นแถบกว้าง ถ้าใช้รูปจัตุรัสจะถูกตัดเหลือส่วนกลางรูป'})}</div><label class="chk"><input type="checkbox" name="active" ${d.active?'checked':''}> แสดงผลหมวดหมู่บนหน้าร้าน</label><div class="row end"><button type="button" class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary">บันทึก</button></div></form>`)}
 /* ---- Orders ---- */
 function ordRows(){const f=ui.a,q=f.ordQ.trim().toLowerCase();
  const l=db.orders.filter(o=>{const u=userOf(o.userId);return(!q||o.no.toLowerCase().includes(q)||o.name.toLowerCase().includes(q)||(u&&(u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q))))&&(!f.ordType||o.type===f.ordType)}).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
