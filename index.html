@@ -732,10 +732,18 @@ const sb={t:null,pushing:false,dirty:false,ver:null,ok:null,loaded:null,booting:
     this.loaded=false;sbBanner('หยุดบันทึกชั่วคราว: ข้อมูลในเครื่องนี้ดูเหมือนข้อมูลเริ่มต้น แต่บน Supabase เป็นข้อมูลร้านจริง กด "ลองใหม่" เพื่อโหลดข้อมูลล่าสุด');
     const er=new Error('ป้องกันข้อมูลถูกทับ');er.blocked=true;throw er}
    if(cur&&this.ver&&!sameTs(cur.updated_at,this.ver)){await this.conflict();const er=new Error('conflict');er.conflict=true;throw er}
-    const body=JSON.stringify({id:SB_ROW,data:db,updated_at:new Date().toISOString()});
-   const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body});
-   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
-   this.ver=JSON.parse(body).updated_at;if(this.ok===false)toast('เชื่อมต่อกลับมาได้แล้ว','ok');this.ok=true;this.bak(db)}
+    const ts=new Date(Math.max(Date.now(),cur?Date.parse(cur.updated_at)+1:0)).toISOString();
+   /* เขียนแบบมีเงื่อนไข updated_at (กันเขียนทับกับเครื่องอื่น/ฟังก์ชัน web2-stock ในจังหวะเดียวกัน) */
+   if(cur){
+    const r=await fetch(SB_URL+this.url+'?id=eq.'+SB_ROW+'&updated_at=eq.'+encodeURIComponent(cur.updated_at)+'&select=updated_at',{method:'PATCH',headers:this.h({Prefer:'return=representation'}),body:JSON.stringify({data:db,updated_at:ts})});
+    if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
+    const u=await r.json().catch(()=>null);
+    if(!Array.isArray(u)||!u.length){await this.conflict();const er=new Error('conflict');er.conflict=true;throw er}
+   }else{
+    const r=await fetch(SB_URL+this.url+'?on_conflict=id',{method:'POST',headers:this.h({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:SB_ROW,data:db,updated_at:ts})});
+    if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,120));
+   }
+   this.ver=ts;if(this.ok===false)toast('เชื่อมต่อกลับมาได้แล้ว','ok');this.ok=true;this.bak(db)}
   catch(e){if(e.conflict){toast('ข้อมูลร้านถูกเปลี่ยนจากที่อื่นระหว่างที่คุณทำรายการ ระบบโหลดข้อมูลล่าสุดให้แล้ว รายการล่าสุดอาจไม่ถูกบันทึก กรุณาตรวจสอบแล้วทำซ้ำอีกครั้ง','err')}else{console.error(e);if(this.ok!==false||e.blocked)toast(e.blocked?'หยุดบันทึกเพื่อป้องกันข้อมูลถูกทับ กด "ลองใหม่" ที่แถบด้านล่าง':'บันทึกขึ้น Supabase ไม่สำเร็จ (ข้อมูลยังอยู่ในเครื่องนี้): '+(e.message||e),'err');this.ok=false}}
   finally{this.pushing=false;if(this.dirty)this.sched()}},
  sched(){clearTimeout(this.t);this.t=setTimeout(()=>this.push(),700)},
